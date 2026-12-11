@@ -26,4 +26,3 @@ icon_locations = {
     appname: (178, 190),
     "Applications": (482, 190),
 }
-hide_extensions = [appname]
