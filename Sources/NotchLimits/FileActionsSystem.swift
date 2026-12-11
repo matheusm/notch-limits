@@ -7,9 +7,8 @@ extension FileActions {
         guard let item = pasteboard.readItem(), item.types.contains(.string),
               !item.types.contains(where: { ClipboardHistory.isPrivate($0) }),
               pasteboard.changeCount() == version, let data = item.readData(),
-              pasteboard.changeCount() == version,
-              let text = String(data: data, encoding: .utf8) else { return nil }
-        return data.starts(with: [0xef, 0xbb, 0xbf]) ? "\u{feff}" + text : text
+              pasteboard.changeCount() == version else { return nil }
+        return decodeClipboardText(data)
     }
 
     static func ejectableVolume(containing url: URL) throws -> URL {

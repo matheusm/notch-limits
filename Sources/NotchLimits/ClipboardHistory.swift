@@ -6,6 +6,14 @@ struct ClipboardPasteboardItem {
     let readData: () -> Data?
 }
 
+func decodeClipboardText(_ data: Data) -> String? {
+    guard let text = String(bytes: data, encoding: .utf8) else { return nil }
+    if text.utf8.elementsEqual(data) { return text }
+    // Algumas versões do Foundation removem o primeiro BOM em UTF-8.
+    let restored = "\u{FEFF}" + text
+    return restored.utf8.elementsEqual(data) ? restored : nil
+}
+
 struct ClipboardPasteboard {
     let changeCount: () -> Int
     let readItem: () -> ClipboardPasteboardItem?
@@ -115,10 +123,8 @@ final class ClipboardHistory: ObservableObject {
         // Confere a versão antes e depois da leitura para descartar cópias que mudaram nesse intervalo.
         guard let item = pasteboard.readItem(), item.types.contains(.string), item.types.allSatisfy(Self.isAllowed),
               pasteboard.changeCount() == count, let data = item.readData(), pasteboard.changeCount() == count,
-              data.count <= Self.maxBytes, let decoded = String(data: data, encoding: .utf8)
+              data.count <= Self.maxBytes, let text = decodeClipboardText(data)
         else { return }
-        // O Foundation remove o BOM inicial ao decodificar; ele faz parte do texto copiado.
-        let text = data.starts(with: [0xEF, 0xBB, 0xBF]) ? "\u{FEFF}" + decoded : decoded
         guard text.contains(where: { !$0.isWhitespace }) else { return }
 
         var updated = entries
