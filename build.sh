@@ -36,6 +36,7 @@ make_bundle() {
 <plist version="1.0"><dict>
   <key>CFBundleIdentifier</key><string>dev.martins.notchlimits</string>
   <key>CFBundleName</key><string>Notch Limits</string>
+  <key>CFBundleDevelopmentRegion</key><string>en</string>
   <key>CFBundleExecutable</key><string>NotchLimits</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
@@ -43,8 +44,34 @@ make_bundle() {
   <key>CFBundleVersion</key><string>$VERSION</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSUIElement</key><true/>
+  <key>NSCalendarsFullAccessUsageDescription</key><string>Show upcoming events and optional meeting reminders. Notch Limits never changes calendar events.</string>
+  <key>NSRemindersFullAccessUsageDescription</key><string>Show incomplete reminders and add to your default list when you choose.</string>
+  <key>NSCameraUsageDescription</key><string>Show your camera in a preview that you start and stop.</string>
+  <key>NSMicrophoneUsageDescription</key><string>Use your microphone only while you are dictating text in Text Tools.</string>
+  <key>NSSpeechRecognitionUsageDescription</key><string>Turn your speech into editable text on this Mac using on-device recognition.</string>
+  <key>NSAppleEventsUsageDescription</key><string>Notch Limits reads and controls playback in the player you select.</string>
+  <key>NSBluetoothAlwaysUsageDescription</key><string>Notch Limits reads battery levels from supported connected Bluetooth devices.</string>
 </dict></plist>
 PLIST
+  mkdir -p "$app/Contents/Resources/pt.lproj" "$app/Contents/Resources/es.lproj"
+  cat > "$app/Contents/Resources/pt.lproj/InfoPlist.strings" <<'STRINGS'
+"NSCalendarsFullAccessUsageDescription" = "Mostra os próximos eventos e avisos de reunião opcionais. O Notch Limits nunca altera eventos.";
+"NSRemindersFullAccessUsageDescription" = "Mostra lembretes pendentes e adiciona à lista padrão quando você solicitar.";
+"NSCameraUsageDescription" = "Mostra sua câmera em uma prévia que você inicia e para.";
+"NSMicrophoneUsageDescription" = "Usa o microfone apenas enquanto você dita texto nas Ferramentas de texto.";
+"NSSpeechRecognitionUsageDescription" = "Transforma sua fala em texto editável neste Mac usando reconhecimento local.";
+"NSAppleEventsUsageDescription" = "O Notch Limits lê e controla a reprodução no app que você escolher.";
+"NSBluetoothAlwaysUsageDescription" = "O Notch Limits lê o nível de bateria de dispositivos Bluetooth conectados compatíveis.";
+STRINGS
+  cat > "$app/Contents/Resources/es.lproj/InfoPlist.strings" <<'STRINGS'
+"NSCalendarsFullAccessUsageDescription" = "Muestra los próximos eventos y avisos de reunión opcionales. Notch Limits nunca modifica eventos.";
+"NSRemindersFullAccessUsageDescription" = "Muestra recordatorios pendientes y añade a la lista predeterminada cuando lo solicites.";
+"NSCameraUsageDescription" = "Muestra tu cámara en una vista previa que puedes iniciar y detener.";
+"NSMicrophoneUsageDescription" = "Usa el micrófono solo mientras dictas texto en Herramientas de texto.";
+"NSSpeechRecognitionUsageDescription" = "Convierte tu voz en texto editable en este Mac mediante reconocimiento local.";
+"NSAppleEventsUsageDescription" = "Notch Limits lee y controla la reproducción en la app que elijas.";
+"NSBluetoothAlwaysUsageDescription" = "Notch Limits lee la batería de dispositivos Bluetooth compatibles y conectados.";
+STRINGS
   codesign --force -s - "$app"
 }
 

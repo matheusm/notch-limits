@@ -58,7 +58,7 @@ curl -fsSL https://raw.githubusercontent.com/matheusm/notch-limits/main/install.
 
 **Or download the app:** grab [`NotchLimits.dmg`](https://github.com/matheusm/notch-limits/releases/latest/download/NotchLimits.dmg) (or the [`.zip`](https://github.com/matheusm/notch-limits/releases/latest/download/NotchLimits.zip)), open it and drag Notch Limits to Applications. The app is not notarized yet, so on first launch open **System Settings → Privacy & Security → Open Anyway**.
 
-Universal binary (Apple Silicon + Intel): a 3 MB DMG or a 1.7 MB zip.
+Both downloads are universal builds for Apple Silicon and Intel.
 
 ### Build from source
 
@@ -97,9 +97,21 @@ Discovery only checks that these files exist. It does not read them, your shell 
 
 ### Settings
 
-Open Settings with the gear button in the expanded notch or in the menu bar panel. The window uses the same black look as the notch panel. Clicking the gear in the notch collapses the notch so it never covers the window; it expands again once you move the pointer away from the notch and back.
+Open **Settings** at the bottom of the expanded notch or the menu bar panel. The notch collapses to make room for the window and expands again after you move the pointer away and back.
 
-Every account, found or configured, has a row where you can:
+The notch opens and closes around the same top-center point. With macOS Reduce Motion on, both states switch immediately.
+
+On macOS 26, the notch and floating panel use a Liquid Glass background. It is nearly black when collapsed and lightens as the panel opens. **Settings → Notch → Appearance** switches the notch, floating panel, and Settings window between **Liquid Glass** and **Classic black** immediately and saves your choice. These surfaces use Classic black on earlier macOS versions or while Reduce Transparency is enabled.
+
+Both appearances use the same text sizes for navigation, options, and quota details. A checkmark identifies the selected option.
+
+The expanded panel and Settings share a capsule-shaped tab bar. Click a tab to switch, or hold the mouse or trackpad button and drag the lens to another tab, then release to select it. On macOS 26, Liquid Glass gives Settings a translucent window background, glass navigation, and native switches. Classic black uses an opaque background and neutral controls throughout Settings.
+
+The expanded panel starts on **Quotas**. The notch and floating panel reopen on the last selected tab until you quit the app. Use **Pomodoro**, **Clipboard**, and **Tools** to find the other controls. The **More actions** menu contains launch-at-login, notch visibility when available, and quit.
+
+The rounded Settings window has native close and minimize controls in its header, with the section tabs directly below. **Accounts** manages quota data and notifications. **Notch** controls opening, display placement, the clock, and the global shortcut. **Pomodoro** and **Clipboard** contain the respective tools and their options. **Tools** contains shortcuts and favorites, Calendar, media, Mac status, presentation, and developer options.
+
+In **Accounts**, every account, found or configured, has a row where you can:
 
 - show or hide it with its **Shown** / **Hidden** chip (the last visible account cannot be hidden),
 - pick its icon by clicking the icon at the start of the row,
@@ -108,12 +120,46 @@ Every account, found or configured, has a row where you can:
 
 Changes apply immediately, without a restart and without any network request, and are saved to `~/.config/notch-limits/accounts.json`.
 
-The **Notifications** section has a single toggle (a chip), off by default: **Notify at 90% and when a limit resets**. Turning it on asks macOS for permission; if you deny it, the toggle turns back off. If macOS has no answer on record when you open Settings (for example after notification permissions were reset), the toggle shows off; turning it on asks again. Once it is on you get, per account:
+The following options are off by default and apply immediately.
+
+- **Notch → Open notch more slowly** gives you 600 ms of hover time instead of 150 ms to avoid accidental openings.
+- **Notch → Float on displays without a notch** puts the quota rings below the menu bar on the primary display when no eligible hardware notch is available. The hardware notch takes priority. On a Mac with a hardware notch, disabling it brings back the menu bar icon.
+- **Notch → Show notch clock** displays the local time beside the highest quota percentage. Use the globe button in Settings to pin UTC, São Paulo, New York, London, and Tokyo. The focus countdown takes precedence while an interval is running or paused.
+- **Notch → Global quota shortcut** enables **Control–Option–Command–U** by default. Use the keyboard button to choose **U**, **J**, or **K** for the same modifiers. The shortcut opens and closes the quota window. **Escape** also closes it. If the menu bar panel is already open, it stays in place. The shortcut uses no Accessibility or Input Monitoring permission. Settings reports registration conflicts.
+- **Quota readings → Restore last readings on startup** keeps the most recent validated quota windows and timestamps in `~/Library/Caches/dev.martins.notchlimits/quota-readings.json`. The panel labels these readings until the app gets live data. Restored readings never drive alerts, pace, Best now, or history. Turning off restoration clears the cache.
+- **Quota history → Keep local history** shows each visible account's highest quota percentage for each of the last seven UTC calendar days. Empty days appear as dashes. The history lives in `~/.config/notch-limits/quota-history.json`. The trash button clears it and starts a new collection period. Turning history off clears it and stops collection.
+
+### Live activities
+
+The collapsed notch and optional floating pill show the highest quota beside one activity. A running or paused focus timer takes precedence, followed by an upcoming or active meeting, then the selected player’s active track, then the optional local clock. With none of these active, the account rings return. Your preferred focus timer wins when it is active. Other timers continue in **Pomodoro**.
+
+Enable Calendar in **Settings → Tools → Workflow** and grant Calendar access. An event with a supported meeting link appears up to five minutes before it starts and stays until it ends. **Join** opens the validated link. Enable **Media and audio** and select Apple Music or Spotify. After you grant Automation permission from that tool, the app can show the playing track while the notch, floating pill, menu panel, or keyboard panel is visible. Use the shared playback buttons or the existing controls in **Tools**. The app checks the selected player while it is already running.
+
+The meeting, playback, and optional **Notification inbox** controls sit below the tabs in all four panels. Enable the inbox under **Settings → Tools → In-app alerts and presentation**. Your existing inbox setting carries over. The inbox holds up to six recent app events in memory from quota warnings and resets, armed internal battery alerts, a command you explicitly watch, and downloads you finish in File Actions. A small dot can appear for up to 15 seconds for an unread event. Open the inbox to mark the displayed events as read. Events expire even if the panel stays closed. Inbox actions can show the associated quota or command result, open the battery view, or reveal a validated file in Finder.
+
+The menu bar and keyboard panels keep their black backgrounds in both appearances. Their shared controls follow the saved appearance. Reduce Transparency uses opaque controls and Reduce Motion makes the notch reveal immediate.
+
+### Optional tools
+
+- **Pomodoro** opens the timer. Choose a focus duration of 15, 25, or 45 minutes and a break of 3, 5, or 10 minutes in Settings. Starting a session puts the countdown and highest quota percentage on the collapsed notch or floating pill. **Quotas** shows the active timer and compact account rows. Use **Quota details** to expand the rows while the timer runs. You can pause, resume, or reset from the panel. When the interval ends, the usual layout returns and the timer offers the next interval.
+- **Clipboard → Show file shelf** adds space for up to five local files. Drop files into the shelf, use **Drop files** in the panel footer, or use the plus button in the shelf. Files can then be dragged out or revealed in Finder. The shelf keeps references for the current app session. Removing a reference leaves the original file in place.
+- **Clipboard → Keep clipboard history** keeps up to 20 recent text copies in memory. Open **Clipboard** in the panel to copy a previous entry again or clear the list. Capture starts with the next copy after you enable it. Entries marked private by the source app are skipped. Turning off the option or quitting clears the list.
+- **Focus tools** adds a standalone countdown, stopwatch, quick notes, checklist, break reminders, ambient sound, and **Keep Awake**. Choose the preferred timer for the compact notch in Settings. Notes and checklist are saved locally in `~/.config/notch-limits/focus-utility/notebook.json`. Keep Awake prevents idle system sleep for the current session. The display can still sleep.
+- **Clipboard → Show file actions** adds a workspace for text cleanup, OCR and QR codes, file exports, archives, sharing, screenshots, downloads, and drive eject. GIF export supports image sequences and the first 10 seconds of a MOV, MP4, or M4V. Scroll capture stitches frames you explicitly add as you scroll. On macOS 15 or later, screen recording saves up to 60 seconds of silent video. Select inputs and destinations explicitly. Outputs have separate names so conversions leave originals intact.
+- **Clipboard → Text Tools** opens an editable text workspace with on-device dictation for supported speech locales. Polish and Shorten need an available Apple Intelligence model on macOS 26 or later. Both tools keep the draft in the window until you close it.
+- **Developer tools** adds sampled local token totals, estimates for supported Claude models, a command completion watcher, and read-only Terminal, Homebrew and TCP listener inspectors. **Open quotas from Settings** also opens the quota panel with **⌘U** while that window has focus.
+- **Workstation tools** adds application launch, favorites and a searchable command palette with saved snippets, conversion, color sampling and shortcuts. **Opening style** controls hover or clicking. **Choose display** selects the display for the notch or floating panel. Window tiling needs explicit macOS Accessibility permission.
+- **Workflow** adds upcoming events, recognized meeting links, meeting alerts, and Apple Reminders from accounts configured in macOS. Enable each source and grant its permission. Run a Focus shortcut you created in Shortcuts or explicitly start an app activity session to track active foreground time and set a 15-, 25-, or 50-minute goal. You can pause or clear the totals in memory at any time.
+- **In-app alerts and presentation** adds the optional notification inbox, independent sounds for quota warnings and resets, a manual meeting timer, a teleprompter, and camera preview. Camera preview requires a separate grant and start action. The microphone mute control affects the default input device when that device supports system-wide mute.
+- **Media and audio** adds transport controls for running Apple Music and Spotify desktop apps after Automation permission. The local player accepts an audio file and optional LRC lyrics, with speed and 15-second skip controls. The audio section can select an output and change volume or mute when the device supports them. Reading a connected Bluetooth device's standard battery level is a separate action.
+- **Mac status** shows CPU, RAM, storage, network, thermal pressure, power, display, and connected USB details. The wrench opens Mac tools for settings handoffs, a manual update check, battery alerts, file permission inspection, and an optional desktop companion. The app-removal tool moves an eligible bundle to Trash after you review and confirm it.
+
+The **Notify at 90% and when a limit resets** switch is off by default. Turning it on asks macOS for permission. If you deny permission or macOS has no answer on record when you open Settings, the switch shows off. Once it is on you get, per account:
 
 - **"… is close to its limit"** when a limit window reaches 90%, once per window period (going back under 90% and over it again before the reset does not repeat it);
 - **"… is available again"** when a window that was at 90% or more resets and no other window of that account is still at 90% or more. It arrives within about a minute of the reset time, without waiting for the API.
 
-Notifications are text-only banners, with no sound or badge, and they make no extra network requests. They only use data that is less than 15 minutes old, and the first reading after launch never notifies, so a restart never repeats an alert. The setting is stored in the app's preferences, not in `accounts.json`.
+System notifications are text-only banners without a badge and make no extra network requests. The separate in-app sound preferences apply to the same quota events. Alerts only use data less than 15 minutes old, and the first reading after launch never notifies. The preferences live in macOS app settings.
 
 ### accounts.json
 
@@ -137,7 +183,7 @@ The file is still supported, and Settings now writes it too. You only need to ed
 
 When the file exists, it is the source of truth: accounts found later that are not in it are added hidden, so your setup stays as it was, and you turn them on in Settings. Before Settings first overwrites a file that was written or edited by hand (not one it saved itself), it copies it to `accounts.json.bak`; an existing backup is never replaced. If `accounts.json` is a symlink (for example into a dotfiles repo), Settings writes through it and keeps the link. Entries with an unknown `provider` are ignored, and Settings drops them when it saves. If the file is empty or invalid, the app uses the accounts it finds.
 
-The accounts are split between the two sides of the notch in order: the first half on the left, the rest on the right. After editing the file by hand, restart the app or click the gear button: every click re-reads the file and your home folder, even when Settings is already open.
+The accounts are split between the two sides of the notch in order: the first half on the left, the rest on the right. After editing the file by hand, restart the app or click **Settings** in the panel to re-read the file and your home folder.
 
 ### Multiple Claude Code accounts
 

@@ -1,16 +1,17 @@
+import Combine
 import SwiftUI
 import ServiceManagement
 
 // MARK: - Modelo
 
-enum WindowKind: Hashable {
+enum WindowKind: Codable, Hashable {
     case session(hours: Int)
     case weekly
     case weeklyModel(String)
     case days(Int)
 }
 
-struct LimitWindow: Identifiable {
+struct LimitWindow: Codable, Equatable, Identifiable {
     var id: WindowKind { kind }
     let kind: WindowKind
     let percent: Double
@@ -45,6 +46,7 @@ struct Usage {
     var plan: String?
     var error: String?
     var updatedAt: Date?
+    var isRestored = false
 
     var peak: Double? { windows.map(\.percent).max() }
 
@@ -53,16 +55,16 @@ struct Usage {
 
     func isStale(at now: Date) -> Bool { updatedAt.map { now.timeIntervalSince($0) > 900 } ?? true }
 
-    /// Dado que a UI mostra sem aviso: tem janelas e no máximo 15 min (os alertas só olham esse dado)
-    func isUsable(at now: Date) -> Bool { !windows.isEmpty && !isStale(at: now) }
+    /// Os sinais exigem uma leitura real de no máximo 15 min.
+    func isUsable(at now: Date) -> Bool { !isRestored && !windows.isEmpty && !isStale(at: now) }
 
     /// Mostra o erro só quando não há dado útil para exibir no lugar
-    var visibleError: String? { windows.isEmpty || isStale ? error : nil }
+    var visibleError: String? { isUsable(at: Date()) ? nil : error }
 
     static func newest(_ first: Self?, _ second: Self?) -> Self? {
         [first, second]
             .compactMap { $0 }
-            .filter { !$0.windows.isEmpty && $0.updatedAt != nil }
+            .filter { !$0.isRestored && !$0.windows.isEmpty && $0.updatedAt != nil }
             .max { ($0.updatedAt ?? .distantPast) < ($1.updatedAt ?? .distantPast) }
     }
 }
@@ -81,7 +83,21 @@ func ageText(_ date: Date?) -> String {
 
 @MainActor
 final class Store: ObservableObject {
-    static let shared = Store(onRefresh: LimitNotifier.shared.update)
+    static let shared = Store(
+        onRefresh: LimitNotifier.shared.update,
+        history: QuotaHistory(
+            file: URL(fileURLWithPath: configFile).deletingLastPathComponent().appendingPathComponent("quota-history.json"),
+            defaults: .standard
+        ),
+        restoreQuotas: UserDefaults.standard.bool(forKey: restoreQuotasKey),
+        focusTimer: .live(defaults: .standard),
+        focusUtility: .live(),
+        clipboardHistory: .live(defaults: .standard),
+        workflow: .live(defaults: .standard),
+        protectedTools: .shared,
+        activityDefaults: .standard,
+        activitySessionActive: false
+    )
 
     @Published private(set) var accounts: [Account]   // só as visíveis, na ordem dos Ajustes
     @Published var usage: [String: Usage] = [:]          // por Account.id (provider:path)
@@ -89,6 +105,29 @@ final class Store: ObservableObject {
     private var blockedUntil: [String: Date] = [:]   // backoff por conta após 429
     private var localPending = false                 // releitura local pedida durante outra atualização
 
+    private(set) var restoreQuotas: Bool
+    private var quotaCache: QuotaCache
+    let history: QuotaHistory
+    let focusTimer: FocusTimer
+    let focusUtility: FocusUtility
+    let fileShelf = FileShelf()
+    let developerTools = DeveloperTools()
+    let clipboardHistory: ClipboardHistory
+    let workflow: WorkflowModel?
+    let protectedTools: ProtectedTools
+    let mediaPlayer: CatalogMediaPlayer
+    let activityDefaults: UserDefaults?
+    let activityNow: () -> Date
+    let activityInstant: () -> ContinuousClock.Instant
+    @Published var activities = LiveActivityProjection()
+    @Published var activityHosts: [ActivityHost: UUID] = [:]
+    var activityObservation: AnyCancellable?
+    var activityProjectionTask: Task<Void, Never>?
+    var upperActivitySurface = false
+    var activitySessionActive: Bool
+    var periodicRefresh: Task<Void, Never>?
+    var manualMediaHosts: Set<ActivityHost> = []
+    var inboxHosts: [ActivityHost: Set<String>] = [:]
     private let local: (Account) -> Usage?
     private let remote: (Account) async throws -> Usage
     private let onRefresh: @MainActor ([Account], [String: Usage]) -> Void
@@ -99,20 +138,55 @@ final class Store: ObservableObject {
          local: @escaping (Account) -> Usage? = localUsage,
          remote: @escaping (Account) async throws -> Usage = remoteUsage,
          onRefresh: @escaping @MainActor ([Account], [String: Usage]) -> Void = { _, _ in },
-         autoRefresh: Bool = true) {
+         history: QuotaHistory? = nil,
+         autoRefresh: Bool = true,
+         restoreQuotas: Bool = false,
+         quotaCacheDirectory: URL = QuotaCache.directory,
+         focusTimer: FocusTimer? = nil,
+         focusUtility: FocusUtility? = nil,
+         clipboardHistory: ClipboardHistory? = nil,
+         workflow: WorkflowModel? = nil,
+         protectedTools: ProtectedTools? = nil,
+         mediaPlayer: CatalogMediaPlayer? = nil,
+         activityDefaults: UserDefaults? = nil,
+         activitySessionActive: Bool = true,
+         activityNow: (() -> Date)? = nil,
+         activityInstant: @escaping () -> ContinuousClock.Instant = { .now }) {
         self.accounts = accounts.filter(\.enabled)
         self.local = local
         self.remote = remote
         self.onRefresh = onRefresh
+        self.history = history ?? QuotaHistory()
+        self.focusTimer = focusTimer ?? FocusTimer()
+        self.focusUtility = focusUtility ?? FocusUtility()
+        self.clipboardHistory = clipboardHistory ?? ClipboardHistory()
+        self.workflow = workflow
+        self.protectedTools = protectedTools ?? ProtectedTools()
+        self.mediaPlayer = mediaPlayer ?? CatalogMediaPlayer()
+        self.activityDefaults = activityDefaults
+        self.activityNow = activityNow ?? { workflow?.calendarNow ?? Date() }
+        self.activityInstant = activityInstant
+        self.activitySessionActive = activitySessionActive
+        self.restoreQuotas = restoreQuotas
+        quotaCache = QuotaCache(directory: quotaCacheDirectory)
+        if restoreQuotas { usage = quotaCache.hydrate(accounts: accounts, now: Date()) }
+
+        developerTools.useInbox(self.protectedTools)
+        if !activitySessionActive { setActivitySession(false) }
+        observeLiveActivities()
+        readActivityPreferences()
+
         guard autoRefresh else { return }
         // a cada minuto relê os arquivos locais; a API só é chamada quando o dado local passa de 10 min
-        Task {
-            while true {
-                await refresh()
+        periodicRefresh = Task { [weak self] in
+            while !Task.isCancelled {
+                await self?.refresh()
                 try? await Task.sleep(for: .seconds(60))
             }
         }
     }
+
+    deinit { periodicRefresh?.cancel() }
 
     /// network: false só relê os arquivos locais (usado ao abrir o notch/menu, sem nenhuma requisição)
     /// force: consulta a API mesmo com dado fresco (botão de atualizar), respeitando o backoff
@@ -130,13 +204,18 @@ final class Store: ObservableObject {
         await withTaskGroup(of: Outcome.self) { group in
             for acc in accounts {
                 let previous = current[acc.id]
+                let replacingRestored = previous?.isRestored == true
                 let canCall = network && (blocked[acc.id] ?? .distantPast) <= now
                 group.addTask {
-                    let best = Usage.newest(previous, local(acc))
+                    let localReading = local(acc)
+                    let usableLocal = replacingRestored && localReading?.validatedQuota(at: Date()) == nil ? nil : localReading
+                    let best = Usage.newest(previous, usableLocal)
                     let fresh = best?.updatedAt.map { now.timeIntervalSince($0) < staleAfter } ?? false
                     guard canCall, force || !fresh else { return Outcome(id: acc.id, usage: best, error: nil, calledAPI: false) }
                     do {
-                        return Outcome(id: acc.id, usage: try await remote(acc), error: nil, calledAPI: true)
+                        let reading = try await remote(acc)
+                        let actual = replacingRestored && reading.validatedQuota(at: Date()) == nil ? best : reading
+                        return Outcome(id: acc.id, usage: actual, error: nil, calledAPI: true)
                     } catch {
                         return Outcome(id: acc.id, usage: best, error: error, calledAPI: true)
                     }
@@ -146,8 +225,10 @@ final class Store: ObservableObject {
                 record(outcome, previous: current[outcome.id])
             }
         }
+        if restoreQuotas { quotaCache.save(usage, now: Date()) }
         loading = false
         onRefresh(accounts, usage)
+        history.record(accounts: accounts, usage: usage)
         if localPending {
             localPending = false
             await refresh(network: false)
@@ -169,11 +250,26 @@ final class Store: ObservableObject {
             blockedUntil[outcome.id] = Date().addingTimeInterval(wait)
         }
         guard accounts.contains(where: { $0.id == outcome.id }) else { return }
-        var updated = outcome.usage ?? Usage()
+        let displayed = usage[outcome.id]
+        let restored = displayed?.isRestored == true ? displayed : nil
+        var updated = outcome.usage ?? restored ?? Usage()
         if updated.plan == nil { updated.plan = previous?.plan }
         // sem nova tentativa, mantém o último erro conhecido
         updated.error = outcome.calledAPI ? outcome.error?.localizedDescription : previous?.error
         usage[outcome.id] = updated
+    }
+
+    func setQuotaRestoration(_ enabled: Bool) {
+        guard restoreQuotas != enabled else { return }
+        restoreQuotas = enabled
+        if enabled {
+            quotaCache.save(usage, now: Date())
+        } else {
+            quotaCache.clear()
+            usage = usage.compactMapValues { reading in
+                reading.isRestored ? reading.error.map { Usage(error: $0) } : reading
+            }
+        }
     }
 
     /// Troca a lista na hora (Ajustes) e só relê os arquivos locais, sem nenhuma requisição.
@@ -183,12 +279,14 @@ final class Store: ObservableObject {
         accounts = list.filter(\.enabled)
         let ids = Set(accounts.map(\.id))
         usage = usage.filter { ids.contains($0.key) }
+        protectedTools.invalidateQuotaNotices(except: ids)
+        reconcileActivities()
         return Task { await refresh(network: false) }
     }
 
     /// Um anel por conta, preenchido com o maior uso entre as janelas de limite
     var menuBarImage: NSImage {
-        renderStrip(accounts.map { (usage[$0.id]?.peak, $0.glyph) })
+        renderStrip(accounts.map { (usage[$0.id]?.peak, $0.glyph) }, hasIndicator: activities.hasIndicator)
     }
 }
 
@@ -244,9 +342,35 @@ func dayTimeText(_ date: Date) -> String {
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var notch: NotchController?
+    private var activityLifecycle: ActivityLifecycle?
+
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        MainActor.assumeIsolated {
+            activityLifecycle = ActivityLifecycle(store: .shared) { SystemMaintenanceWindow.shared.reconcileChargeAlert() }
+        }
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        MainActor.assumeIsolated { notch = NotchController(store: .shared) }
+        MainActor.assumeIsolated {
+            let notch = NotchController(store: .shared)
+            self.notch = notch
+            activityLifecycle?.finishLaunching(notch: notch)
+            let shortcut = QuotaShortcut.shared
+            shortcut.onPress = { [weak notch] in
+                QuotaPanel.shared.toggle(store: .shared) { notch?.dismiss() }
+            }
+            shortcut.openFromSettings = { [weak notch] in
+                QuotaPanel.shared.openFromSettings(store: .shared) { notch?.dismiss() }
+            }
+            shortcut.setOn(UserDefaults.standard.bool(forKey: QuotaShortcut.preferenceKey))
+        }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        MainActor.assumeIsolated {
+            activityLifecycle?.stop()
+            SystemMaintenanceWindow.shared.disable()
+        }
     }
 }
 
@@ -258,10 +382,13 @@ struct NotchLimitsApp: App {
 
     var body: some Scene {
         // some da barra enquanto o notch estiver visível
-        MenuBarExtra(isInserted: Binding(get: { !appState.notchVisible }, set: { _ in })) {
-            ContentView(store: store)
+        MenuBarExtra(isInserted: Binding(get: { appState.sessionActive && !appState.quotaPanelVisible }, set: { _ in })) {
+            let screenHeight = NSScreen.screens.map(\.visibleFrame.height).min() ?? 800
+            ContentView(store: store, activityHost: .menu)
+                .scrollable(maxHeight: max(160, screenHeight - 60))
+                .background(MenuBarContentAnchor(store: store))
         } label: {
-            Image(nsImage: store.menuBarImage)
+            Image(nsImage: store.menuBarImage).accessibilityLabel(store.menuBarActivityLabel)
         }
         .menuBarExtraStyle(.window)
     }

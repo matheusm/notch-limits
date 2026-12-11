@@ -133,7 +133,7 @@ alias claude-work='CLAUDE_CONFIG_DIR=$HOME/.claude-work claude'</pre>
     <h2 id="notch">3. See every account's limits at once</h2>
     <p><code>/usage</code> only reports the account of the terminal you type it in. To see all of them together, notch-limits puts one ring per account around the MacBook notch. Hover it and it expands into each account's five-hour session and weekly windows, with the time each one resets. With two or more Claude Code accounts, the one with the most headroom gets a "Best now" tag.</p>
     <figure class="shot">
-      <img src="/shots/notch-panel.webp" width="532" height="459" loading="lazy" decoding="async" alt="The expanded notch-limits panel with three accounts. Claude, Max plan, tagged Best now: five-hour window 18%, weekly 31%. Claude Work, Pro plan: five-hour window 80% in orange with the line &ldquo;At this pace: limit today&rdquo; under it, weekly 46%. Codex, Plus plan: five-hour window 12%, weekly 30%. Each window shows when it resets.">
+      <img src="/shots/notch-panel.webp" width="532" height="559" loading="lazy" decoding="async" alt="The expanded notch-limits panel with three accounts. Claude, Max plan, tagged Best now: five-hour window 18%, weekly 31%. Claude Work, Pro plan: five-hour window 80% in orange with the line &ldquo;At this pace: limit today&rdquo; under it, weekly 46%. Codex, Plus plan: five-hour window 12%, weekly 30%. Each window shows when it resets.">
       <figcaption>Three accounts in the expanded notch. Claude has the most headroom, so it gets the Best now tag.</figcaption>
     </figure>
     <p>In most setups there is nothing to configure. At launch, and whenever you open Settings, notch-limits looks at the folders directly inside your home folder:</p>
@@ -150,7 +150,7 @@ alias claude-work='CLAUDE_CONFIG_DIR=$HOME/.claude-work claude'</pre>
     <p>So the <code>~/.claude-work</code> folder from step 1 shows up as "Claude Work" the next time the app starts or you open Settings. Discovery only checks that these files exist: it doesn't open them, read your shell configuration or touch the Keychain. Automatic discovery and the Settings window need notch-limits 1.1 or later.</p>
 
     <h3 id="settings">Manage accounts in Settings</h3>
-    <p>Click the gear in the expanded notch, or in the menu bar panel on a Mac without a notch. Every account, found or configured, has a row where you can:</p>
+    <p>Click <strong>Settings</strong> in the expanded notch or the menu bar panel, then select <strong>Accounts</strong>. Every account, found or configured, has a row where you can:</p>
     <ul>
       <li><strong>Show or hide it.</strong> The last visible account can't be hidden.</li>
       <li><strong>Rename it,</strong> for example from "Claude" to "Claude Personal". Press Return or click elsewhere to apply.</li>
@@ -158,7 +158,7 @@ alias claude-work='CLAUDE_CONFIG_DIR=$HOME/.claude-work claude'</pre>
       <li><strong>Move it up or down.</strong> The first half of the list sits left of the notch, the rest on the right.</li>
     </ul>
     <figure class="shot shot--window">
-      <img src="/shots/settings.webp" width="380" height="373" loading="lazy" decoding="async" alt="The notch-limits Settings window. Accounts: Claude (~/.claude), Claude Work (~/.claude-work) and Codex (~/.codex), each marked Shown, with arrows to reorder them. Notifications: &ldquo;Notify at 90% and when a limit resets&rdquo; is on. A note says accounts in ~/.claude* and ~/.codex* are found automatically and changes are saved to ~/.config/notch-limits/accounts.json.">
+      <img src="/shots/settings.webp" width="440" height="520" loading="lazy" decoding="async" alt="Notch Limits Settings with the Accounts section selected, three visible accounts, and tabs for Notch, Pomodoro, Clipboard, and Tools.">
       <figcaption>Settings, with the accounts found in <code>~/.claude</code>, <code>~/.claude-work</code> and <code>~/.codex</code>.</figcaption>
     </figure>
     <p>Changes apply immediately, with no restart and no network request, and are saved to <code>~/.config/notch-limits/accounts.json</code>.</p>
@@ -192,7 +192,7 @@ alias claude-work='CLAUDE_CONFIG_DIR=$HOME/.claude-work claude'</pre>
       <li><strong>Use the same directory as the alias.</strong> <code>path</code> is the value your alias passes as <code>CLAUDE_CONFIG_DIR</code>.</li>
       <li><strong>The file wins.</strong> Once <code>accounts.json</code> exists, it decides what is shown and in what order. Any found account that isn't in it is added hidden, so your setup stays as it was; turn it on in Settings.</li>
       <li><strong>Your original is kept.</strong> Before Settings first overwrites a file you wrote or edited by hand, it copies it to <code>accounts.json.bak</code>. An existing backup is never replaced.</li>
-      <li><strong>Apply hand edits</strong> by restarting the app or clicking the gear: every click re-reads the file and your home folder.</li>
+      <li><strong>Apply hand edits</strong> by restarting the app or clicking Settings in the panel. The app re-reads the file and your home folder.</li>
     </ul>
 
     <h3>What it reads for each account</h3>
@@ -223,7 +223,7 @@ alias claude-work='CLAUDE_CONFIG_DIR=$HOME/.claude-work claude'</pre>
         <code>curl -fsSL https://raw.githubusercontent.com/matheusm/notch-limits/main/install.sh | bash</code>
         <button class="copy" type="button" aria-label="Copy install command" data-copy="curl -fsSL https://raw.githubusercontent.com/matheusm/notch-limits/main/install.sh | bash">Copy</button>
       </div>
-      <p class="fine">macOS 14+ · Apple Silicon &amp; Intel · 3 MB download. The one-line install puts the app in ~/Applications with no Gatekeeper prompt. The DMG isn't notarized yet: on first launch, open System Settings → Privacy &amp; Security and click Open Anyway.</p>
+      <p class="fine">macOS 14+ · Apple Silicon &amp; Intel. The one-line install puts the app in ~/Applications with no Gatekeeper prompt. The DMG isn't notarized yet: on first launch, open System Settings → Privacy &amp; Security and click Open Anyway.</p>
     </section>
 
     <p class="next"><a href="/guides/check-claude-code-usage-limits-mac">Next: how to check Claude Code usage limits on a Mac →</a></p>

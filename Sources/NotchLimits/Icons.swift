@@ -104,17 +104,22 @@ struct GlyphMark: View {
 
 struct RingStrip: View {
     let items: [(percent: Double?, glyph: Glyph)]
+    var hasIndicator = false
 
     var body: some View {
         HStack(spacing: 4) {
+            if items.isEmpty { RingIcon(percent: nil, glyph: .symbol("gauge.with.dots.needle.50percent")) }
             ForEach(items.indices, id: \.self) { RingIcon(percent: items[$0].percent, glyph: items[$0].glyph) }
+        }
+        .overlay(alignment: .topTrailing) {
+            if hasIndicator { ActivityIndicator() }
         }
     }
 }
 
 @MainActor
-func renderStrip(_ items: [(percent: Double?, glyph: Glyph)], scale: CGFloat = 2) -> NSImage {
-    let renderer = ImageRenderer(content: RingStrip(items: items))
+func renderStrip(_ items: [(percent: Double?, glyph: Glyph)], scale: CGFloat = 2, hasIndicator: Bool = false) -> NSImage {
+    let renderer = ImageRenderer(content: RingStrip(items: items, hasIndicator: hasIndicator))
     renderer.scale = scale
     let image = renderer.nsImage ?? NSImage()
     image.isTemplate = true

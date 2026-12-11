@@ -8,13 +8,17 @@ enum Theme {
 
     static let ground = Color.black                    // fundo de toda superfície
     static let ring = Color(white: 0.82)               // anéis e barras no estado normal
-    static let dim = Color.white.opacity(0.45)         // texto secundário, chip desligado
+    static let dim = Color.white.opacity(0.55)         // texto secundário
     static let separator = Color.white.opacity(0.08)   // linha entre contas
     static let track = Color.white.opacity(0.1)        // trilho das barras
     static let fill = Color.white.opacity(0.06)        // chip desligado, campo em edição
     static let fillOn = Color.white.opacity(0.14)      // chip ligado, etiqueta "Melhor agora"
     static let iconFill = Color.white.opacity(0.08)    // círculo dos botões de ícone
     static let iconInk = Color.white.opacity(0.8)
+    static let surface = Color.white.opacity(0.075)
+    static let surfaceLine = Color.white.opacity(0.11)
+    static let controlWell = Color.white.opacity(0.055)
+    static let selection = Color.white.opacity(0.16)
     static let warning = Color.orange                  // ≥ 70%, dado velho, erros
     static let critical = Color.red                    // ≥ 90%
 
@@ -24,12 +28,14 @@ enum Theme {
     // MARK: Tipos
 
     static let figure = Font.system(size: 15, weight: .semibold, design: .rounded).monospacedDigit()   // pico da conta
-    static let title = Font.system(size: 13, weight: .semibold)     // nome da conta, título da janela
-    static let body = Font.system(size: 11)                          // rótulos e % das janelas
-    static let caption = Font.system(size: 10)                       // idade, reset, ritmo, erros, legendas
-    static let control = Font.system(size: 10, weight: .medium)      // texto dos chips
-    static let icon = Font.system(size: 10, weight: .semibold)       // símbolo dos botões de ícone
-    static let label = Font.system(size: 9, weight: .semibold)       // plano e seção, em maiúsculas
+    static let title = Font.system(size: 14, weight: .semibold)     // nome da conta, título da janela
+    static let panelHeading = Font.system(size: 15, weight: .semibold)
+    static let panelFigure = Font.system(size: 18, weight: .semibold, design: .rounded).monospacedDigit()
+    static let body = Font.system(size: 13)                          // rótulos e % das janelas
+    static let caption = Font.system(size: 12)                       // idade, reset, ritmo, erros, legendas
+    static let control = Font.system(size: 12, weight: .medium)      // texto de botões, chips e navegação
+    static let icon = Font.system(size: 11, weight: .semibold)       // símbolo dos botões de ícone
+    static let label = Font.system(size: 11, weight: .semibold)       // plano e seção, em maiúsculas
 }
 
 /// Liga/desliga em forma de cápsula: ✓ ligado, círculo tracejado desligado. Desabilitado fica mais apagado e não clica
@@ -38,6 +44,7 @@ struct Chip: View {
     let on: Bool
     let action: () -> Void
     @Environment(\.isEnabled) private var isEnabled
+    @State private var hovered = false
 
     init(_ title: String, on: Bool, action: @escaping () -> Void) {
         self.title = title
@@ -46,20 +53,27 @@ struct Chip: View {
     }
 
     var body: some View {
+        let capsule = Capsule(style: .circular)
         Button(action: action) {
-            HStack(spacing: 3) {
+            HStack(spacing: 6) {
                 Image(systemName: on ? "checkmark" : "circle.dashed")
-                    .font(.system(size: 8, weight: .bold))
+                    .font(Theme.icon)
                     .accessibilityHidden(true)   // o estado vai no traço de botão selecionado
                 Text(title)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .font(Theme.control)
-            .padding(.horizontal, 7).padding(.vertical, 3)
-            .background(on ? Theme.fillOn : Theme.fill, in: Capsule())
-            .foregroundStyle(on ? .white : Theme.dim)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .frame(minHeight: 32)
+            .background(on || (hovered && isEnabled) ? Theme.selection : Theme.fill, in: capsule)
+            .overlay { capsule.strokeBorder(on ? Theme.iconFill : Theme.surfaceLine, lineWidth: 1) }
+            .contentShape(capsule)
+            .foregroundStyle(on ? .white : Theme.ring)
             .opacity(isEnabled ? 1 : 0.4)
         }
         .buttonStyle(.plain)
+        .onHover { hovered = $0 }
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
@@ -91,6 +105,14 @@ struct IconButton: View {
 }
 
 extension View {
+    func panelSurface(radius: CGFloat = 14) -> some View {
+        let surface = RoundedRectangle(cornerRadius: radius)
+        return background {
+            surface.fill(LinearGradient(colors: [Theme.surface, Theme.controlWell], startPoint: .top, endPoint: .bottom))
+                .overlay { surface.strokeBorder(Theme.surfaceLine, lineWidth: 1) }
+        }
+    }
+
     /// Face do botão de ícone, também usada como rótulo de menu (ícone da conta nos Ajustes)
     func iconFace(width: CGFloat = 22, height: CGFloat = 20) -> some View {
         font(Theme.icon)

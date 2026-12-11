@@ -147,15 +147,21 @@ final class SettingsWindow {
     private var window: NSWindow?
     private var model: AccountSettings?
     private var notifications: NotificationSettings?
+    private let navigation = SettingsNavigation()
 
     /// Cada clique na engrenagem relê o accounts.json e a home, mesmo com a janela aberta, e traz a mesma janela para a frente.
     /// Um nome sendo digitado não se perde: a linha só troca o rascunho quando o nome salvo daquela conta muda
-    func show(store: Store) {
+    func show(store: Store, section: SettingsSection? = nil) {
+        QuotaPanel.shared.dismiss()
+        if let section { navigation.section = section }
         let window = window ?? makeWindow(store: store)
         let opening = !window.isVisible
-        model?.reload()
-        if let notifications { Task { await notifications.reload() } }
+        if opening || section == nil {
+            model?.reload()
+            if let notifications { Task { await notifications.reload() } }
+        }
         NSApp.activate(ignoringOtherApps: true)    // app LSUIElement: sem isso a janela abre atrás das outras
+        if window.isMiniaturized { window.deminiaturize(nil) }
         window.makeKeyAndOrderFront(nil)
         // ao abrir, nenhum nome fica em edição; com a janela já aberta o foco fica onde está, para não perder um rascunho
         if opening { window.makeFirstResponder(nil) }
@@ -164,9 +170,27 @@ final class SettingsWindow {
     private func makeWindow(store: Store) -> NSWindow {
         let model = AccountSettings { list in store.setAccounts(list) }
         let notifications = NotificationSettings()
-        // a lista rola só se passar da tela; desconta a barra de título e uma folga
-        let maxHeight = (NSScreen.main?.visibleFrame.height ?? 800) - 80
-        let window = Self.makeWindow(SettingsView(model: model, notifications: notifications, maxHeight: maxHeight))
+        // A altura fica estável entre páginas; em telas menores, só o conteúdo rola.
+        let maxHeight = min(520, (NSScreen.main?.visibleFrame.height ?? 800) - 80)
+        let view = SettingsView(
+            model: model,
+            notifications: notifications,
+            history: store.history,
+            maxHeight: maxHeight,
+            shortcut: .shared,
+            restoreQuotas: store.restoreQuotas,
+            focusTimer: store.focusTimer,
+            focusUtility: store.focusUtility,
+            clipboardHistory: store.clipboardHistory,
+            developerTools: store.developerTools,
+            workflow: store.workflow,
+            protectedTools: store.protectedTools,
+            navigation: navigation
+        ) { on in
+            UserDefaults.standard.set(on, forKey: restoreQuotasKey)
+            store.setQuotaRestoration(on)
+        }
+        let window = Self.makeWindow(view)
         window.center()
         self.model = model
         self.notifications = notifications
@@ -175,18 +199,34 @@ final class SettingsWindow {
     }
 
     /// A mesma janela que o app abre; os snapshots renderizam esta.
-    /// Preta como o painel: barra de título transparente sobre o fundo preto e sem título (os botões de janela ficam,
-    /// Cmd+W fecha); o tamanho segue o conteúdo, sem redimensionar. Sem fullSizeContentView: o conteúdo já fica abaixo
-    /// dos botões, e com ele o cacheDisplay dos snapshots não desenha o SwiftUI
     static func makeWindow(_ view: SettingsView) -> NSWindow {
+        makeWindow(
+            view,
+            title: tr("Notch Limits Settings", "Ajustes do Notch Limits", "Ajustes de Notch Limits"),
+            integratedHeader: true
+        )
+    }
+
+    static func makeWindow(
+        _ view: some View,
+        title: String,
+        integratedHeader: Bool = false
+    ) -> NSWindow {
         let host = NSHostingController(rootView: view)
+        if integratedHeader { host.safeAreaRegions = [] }
         let window = NSWindow(contentViewController: host)
-        window.title = tr("Notch Limits Settings", "Ajustes do Notch Limits", "Ajustes de Notch Limits")   // VoiceOver, Mission Control
+        window.title = title   // VoiceOver, Mission Control
         window.styleMask = [.titled, .closable]
+        if integratedHeader { window.styleMask.insert([.miniaturizable, .fullSizeContentView]) }
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         window.isMovableByWindowBackground = true
         window.backgroundColor = .black
+        if integratedHeader {
+            window.titlebarSeparatorStyle = .none
+            window.isOpaque = false
+            window.backgroundColor = .clear
+        }
         window.appearance = NSAppearance(named: .darkAqua)
         window.isReleasedWhenClosed = false
         window.setContentSize(host.view.fittingSize)   // nasce 1×0; sem isso o center() centraliza um ponto

@@ -1,280 +1,288 @@
 import SwiftUI
 import ServiceManagement
-
-// "Orelhas" pretas coladas no notch com os anéis; expande para baixo com o detalhe ao passar o mouse
+// "Orelhas" com os anéis, coladas no notch; o painel expande para baixo
 
 private let earWidth: CGFloat = 56
 private let expandedWidth = Theme.panelWidth
-private let windowHeight: CGFloat = 720
+private let floatingHeight: CGFloat = 32
+private let ringSize: CGFloat = 16
+private let ringSpacing: CGFloat = 5
+private let notchAnimationDuration = 0.22
+
+private func floatingPillWidth(accountCount: Int) -> CGFloat {
+    let rings = CGFloat(accountCount) * (ringSize * 9 / 8)
+    let gaps = CGFloat(max(0, accountCount - 1)) * ringSpacing
+    return max(44, rings + gaps + 24)
+}
 // metade das contas de cada lado do notch (a sobra vai pra esquerda)
 private func leftAccounts(_ list: [Account]) -> ArraySlice<Account> { list.prefix((list.count + 1) / 2) }
 private func rightAccounts(_ list: [Account]) -> ArraySlice<Account> { list.dropFirst((list.count + 1) / 2) }
 
 /// Chave do chip "Notch" (UserDefaults): ausente = mostrar o notch
 let showNotchKey = "showNotch"
+let slowNotchHoverKey = "slowNotchHover"
+let showFloatingQuotaPanelKey = "showFloatingQuotaPanel"
 
-/// Estado compartilhado com a cena da barra (para esconder o ícone quando o notch está ativo)
+/// Estado compartilhado com a barra de menu: esconde o ícone enquanto o painel flutuante ou o notch aparece
 @MainActor
 final class AppState: ObservableObject {
     static let shared = AppState()
-    @Published var notchVisible = false
+    @Published var quotaPanelVisible = false
+    @Published var sessionActive = false
 }
 
 @MainActor
 final class NotchModel: ObservableObject {
-    @Published var expanded = false
+    @Published var surfaceVisible = true
+    static let maximumHeight: CGFloat = 720
+    @Published var expanded = false {
+        didSet { if oldValue != expanded { motionRevision = UUID() } }
+    }
+    private(set) var motionRevision = UUID()
+    @Published var selectedSection: QuotaPanelSection?
     @Published var notchSize = CGSize(width: 185, height: 32)
+    @Published var floating = false
+    @Published var panelHeight = maximumHeight
+    @Published var opening = PanelOpening.hover
+    var animatesMotion = true
     var contentHeight: CGFloat = 0
+    var headerHeight: CGFloat { headerHeight(expanded: expanded) }
+
+    func headerHeight(expanded: Bool) -> CGFloat {
+        guard floating else { return notchSize.height }
+        return expanded ? 10 : floatingHeight
+    }
+
+    func collapsedWidth(accountCount: Int, mode: NotchHeaderMode) -> CGFloat {
+        guard floating else { return notchSize.width + earWidth * 2 }
+        return mode == .rings ? min(floatingPillWidth(accountCount: accountCount), expandedWidth) : earWidth * 2
+    }
+
+    func windowFrame(topCenter: CGPoint, accountCount: Int, mode: NotchHeaderMode, reservesExpandedSpace: Bool) -> CGRect {
+        let width = reservesExpandedSpace ? expandedWidth + 80 : collapsedWidth(accountCount: accountCount, mode: mode)
+        let height = reservesExpandedSpace ? panelHeight : headerHeight
+        return CGRect(x: topCenter.x - width / 2, y: topCenter.y - height, width: width, height: height)
+    }
 }
 
 struct NotchView: View {
     @ObservedObject var store: Store
     @ObservedObject var model: NotchModel
+    @AppStorage private var appearance: NotchAppearance
     /// Engrenagem: o controller recolhe o notch antes de abrir os Ajustes, para a janela não ficar sob o painel
     let openSettings: () -> Void
     /// Lidos a cada expansão; os snapshots injetam os seus
-    var launchAtLogin: () -> Bool = { SMAppService.mainApp.status == .enabled }
-    var defaults = UserDefaults.standard
+    let launchAtLogin: () -> Bool
+    let defaults: UserDefaults
+    let beforeOpeningWindow: () -> Void
+    let togglePanel: () -> Void
+    let onMotionEnd: (Bool, UUID) -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @State private var showsDetails: Bool?
+    @State private var progress: CGFloat?
 
-    var body: some View {
-        let collapsedWidth = model.notchSize.width + earWidth * 2
-        VStack(spacing: 0) {
-            HStack(spacing: 0) {
-                ear(leftAccounts(store.accounts)).frame(width: earWidth)
-                Color.clear.frame(width: model.notchSize.width)
-                ear(rightAccounts(store.accounts)).frame(width: earWidth)
-            }
-            .frame(height: model.notchSize.height)
-            .opacity(model.expanded ? 0 : 1)
-
-            if model.expanded {
-                NotchDetailView(store: store, openSettings: openSettings, launchAtLogin: launchAtLogin(), defaults: defaults)
-                    .background(GeometryReader { geo in
-                        Color.clear.onAppear { model.contentHeight = geo.size.height }
-                            .onChange(of: geo.size.height) { _, height in model.contentHeight = height }
-                    })
-                    .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .top)))
-            }
-        }
-        .frame(width: model.expanded ? expandedWidth : collapsedWidth, alignment: .top)
-        .background(
-            UnevenRoundedRectangle(bottomLeadingRadius: model.expanded ? 24 : 10,
-                                   bottomTrailingRadius: model.expanded ? 24 : 10)
-                .fill(Theme.ground)
-                .shadow(color: .black.opacity(model.expanded ? 0.45 : 0), radius: 16, y: 8)
-        )
-        .environment(\.colorScheme, .dark)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .animation(.spring(duration: 0.35, bounce: 0.15), value: model.expanded)
+    init(store: Store,
+         model: NotchModel,
+         openSettings: @escaping () -> Void,
+         launchAtLogin: @escaping () -> Bool = { SMAppService.mainApp.status == .enabled },
+         defaults: UserDefaults = .standard,
+         beforeOpeningWindow: @escaping () -> Void = {},
+         togglePanel: @escaping () -> Void = {},
+         onMotionEnd: @escaping (Bool, UUID) -> Void = { _, _ in }) {
+        self.store = store
+        self.model = model
+        _appearance = AppStorage(wrappedValue: NotchAppearance.defaultChoice, NotchAppearance.preferenceKey, store: defaults)
+        self.openSettings = openSettings
+        self.launchAtLogin = launchAtLogin
+        self.defaults = defaults
+        self.beforeOpeningWindow = beforeOpeningWindow
+        self.togglePanel = togglePanel
+        self.onMotionEnd = onMotionEnd
     }
 
-    private func ear(_ items: ArraySlice<Account>) -> some View {
-        HStack(spacing: 5) {
+    var body: some View {
+        let summary = store.activities
+        let width = model.collapsedWidth(accountCount: summary.accountCount, mode: summary.mode)
+        let resolved = appearance.resolved(glassAvailable: NotchAppearance.glassAvailable, reduceTransparency: reduceTransparency)
+        let reveal = progress ?? (model.expanded ? 1 : 0)
+        let silhouette = NotchSilhouette(
+            compact: CGSize(width: width, height: model.headerHeight(expanded: false)),
+            expandedWidth: expandedWidth,
+            floating: model.floating,
+            progress: reveal
+        )
+        ZStack(alignment: .top) {
+            if showsDetails ?? model.expanded {
+                expandedPanel
+                    .modifier(NotchMotionContent(progress: reveal, expanded: true))
+                    .allowsHitTesting(model.expanded)
+                    .accessibilityHidden(!model.expanded)
+            }
+            collapsedHeader(summary, width: width)
+                .modifier(NotchMotionContent(progress: reveal, expanded: false))
+                .allowsHitTesting(!model.expanded)
+                .accessibilityHidden(model.expanded)
+        }
+        .clipShape(silhouette)
+        .background { NotchBackdrop(shape: silhouette, appearance: resolved).allowsHitTesting(false) }
+        .environment(\.usesLiquidGlass, resolved == .liquidGlass)
+        .environment(\.colorScheme, .dark)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .onChange(of: model.motionRevision, initial: true) { _, _ in
+            let expanded = model.expanded
+            if showsDetails == nil {
+                showsDetails = expanded
+                progress = expanded ? 1 : 0
+            } else if expanded && showsDetails == false {
+                showsDetails = true
+            } else {
+                animate(expanded)
+            }
+        }
+    }
+
+    private var expandedPanel: some View {
+        VStack(spacing: 0) {
+            openingHeader(Color.clear, width: expandedWidth, expanded: true)
+            ActivityScrollView { detail }
+            .frame(maxHeight: model.panelHeight - model.headerHeight(expanded: true))
+            .fixedSize(horizontal: false, vertical: true)
+            .background(GeometryReader { geo in
+                Color.clear.onAppear {
+                    model.contentHeight = geo.size.height
+                    if model.expanded && progress == 0 { animate(true) }
+                }
+                    .onChange(of: geo.size.height) { _, height in model.contentHeight = height }
+            })
+        }
+        .frame(width: expandedWidth)
+    }
+
+    var detail: NotchDetailView {
+        NotchDetailView(
+            store: store,
+            openSettings: openSettings,
+            selectedSection: $model.selectedSection,
+            launchAtLogin: launchAtLogin(),
+            defaults: defaults,
+            showsNotchToggle: !model.floating,
+            beforeOpeningWindow: beforeOpeningWindow,
+            activityHost: .notch
+        )
+    }
+
+    private func animate(_ expanded: Bool) {
+        let revision = model.motionRevision
+        let animation: Animation? = reduceMotion || !model.animatesMotion ? nil : .easeInOut(duration: notchAnimationDuration)
+        withAnimation(animation, completionCriteria: .removed) {
+            progress = expanded ? 1 : 0
+        } completion: {
+            guard model.motionRevision == revision, model.expanded == expanded else { return }
+            if !expanded { showsDetails = false }
+            onMotionEnd(expanded, revision)
+        }
+    }
+
+    private func openingHeader(_ content: some View, width: CGFloat, expanded: Bool) -> some View {
+        content.frame(width: width, height: model.headerHeight(expanded: expanded))
+            .modifier(PanelHeaderOpening(opening: model.opening, expanded: expanded, toggle: togglePanel))
+    }
+
+    @ViewBuilder
+    private func collapsedHeader(_ summary: LiveActivityProjection, width: CGFloat) -> some View {
+        switch model.headerUpdates(for: summary) {
+        case .seconds:
+            TimelineView(.animation(minimumInterval: 1)) { context in
+                compactControl(summary, width: width, date: context.date)
+            }
+        case .minutes:
+            TimelineView(.everyMinute) { context in compactControl(summary, width: width, date: context.date) }
+        case .static:
+            compactControl(summary, width: width, date: Date())
+        }
+    }
+
+    private func compactControl(_ summary: LiveActivityProjection, width: CGFloat, date: Date) -> some View {
+        compactHeader(width: width, summary: summary, date: date)
+            .frame(width: width, height: model.headerHeight(expanded: false))
+            .overlay(alignment: .topTrailing) {
+                if summary.hasIndicator { ActivityIndicator().padding(.top, 4).padding(.trailing, 6) }
+            }
+            .modifier(PanelHeaderOpening(
+                opening: model.opening,
+                expanded: false,
+                toggle: togglePanel,
+                value: store.activityHeaderValue(summary, date: date)
+            ))
+    }
+
+    @ViewBuilder
+    private func compactHeader(width: CGFloat, summary: LiveActivityProjection, date: Date) -> some View {
+        if summary.mode == .rings {
+            compactRings(width: width)
+        } else {
+            HStack(spacing: 0) {
+                CompactQuotaBadge(peak: store.accounts.compactMap { store.usage[$0.id]?.peak }.max())
+                    .frame(width: earWidth)
+                if !model.floating { Color.clear.frame(width: model.notchSize.width) }
+                activityBadge(summary, date: date).frame(width: earWidth)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func activityBadge(_ summary: LiveActivityProjection, date: Date) -> some View {
+        switch summary.mode {
+        case .focus:
+            if let focus = summary.focus {
+                let symbol = focus.activity == .stopwatch ? "stopwatch" : focus.activity == .countdown ? "hourglass" : "timer"
+                Label(focus.compactTime, systemImage: focus.isPaused ? "pause.fill" : symbol)
+                    .font(Theme.control.weight(.semibold).monospacedDigit())
+                    .lineLimit(1).minimumScaleFactor(0.75)
+            }
+        case .meeting:
+            if let meeting = summary.meeting { Image(systemName: meeting.phase.symbol).font(Theme.body).accessibilityHidden(true) }
+        case .music:
+            if let track = summary.track {
+                Label(track.title, systemImage: "play.fill").font(Theme.icon).lineLimit(1).padding(.horizontal, 3)
+            }
+        case .clock:
+            Text(notchClockTime(date)).font(Theme.body.weight(.semibold).monospacedDigit())
+        case .rings: EmptyView()
+        }
+    }
+
+    @ViewBuilder
+    private func compactRings(width: CGFloat) -> some View {
+        if model.floating {
+            let naturalWidth = floatingPillWidth(accountCount: store.accounts.count)
+            rings(store.accounts[...])
+                .fixedSize()
+                .frame(width: naturalWidth)
+                .scaleEffect(width / naturalWidth, anchor: .center)
+                .frame(width: width)
+        } else {
+            HStack(spacing: 0) {
+                rings(leftAccounts(store.accounts)).frame(width: earWidth)
+                Color.clear.frame(width: model.notchSize.width)
+                rings(rightAccounts(store.accounts)).frame(width: earWidth)
+            }
+        }
+    }
+
+    private func rings(_ items: ArraySlice<Account>) -> some View {
+        HStack(spacing: ringSpacing) {
             ForEach(Array(items)) { acc in
                 let peak = store.usage[acc.id]?.peak
                 RingIcon(
                     percent: peak,
                     glyph: acc.glyph,
                     tint: .white,
-                    progressTint: peak.flatMap(alertColor(for:)) ?? Theme.ring
+                    progressTint: peak.flatMap(alertColor(for:)) ?? Theme.ring,
+                    size: ringSize
                 )
             }
         }
-    }
-}
-
-// MARK: - Detalhe expandido
-
-struct NotchDetailView: View {
-    @ObservedObject var store: Store
-    let openSettings: () -> Void
-    @State private var launchAtLogin: Bool
-    @AppStorage private var showNotch: Bool
-
-    /// Login e defaults entram por fora para os snapshots não lerem o sistema
-    init(store: Store,
-         openSettings: @escaping () -> Void,
-         launchAtLogin: Bool = SMAppService.mainApp.status == .enabled,
-         defaults: UserDefaults = .standard) {
-        self.store = store
-        self.openSettings = openSettings
-        _launchAtLogin = State(initialValue: launchAtLogin)
-        _showNotch = AppStorage(wrappedValue: true, showNotchKey, store: defaults)
-    }
-
-    var body: some View {
-        let best = bestAccountIDs(accounts: store.accounts, usage: store.usage, now: Date())
-        VStack(alignment: .leading, spacing: 0) {
-            ForEach(store.accounts) { acc in
-                NotchAccountRow(account: acc, usage: store.usage[acc.id], isBest: best.contains(acc.id))
-                    .padding(.vertical, 12)
-                if acc.id != store.accounts.last?.id { Separator() }
-            }
-            footer.padding(.top, 10)
-        }
-        .padding(.horizontal, 20)
-        .padding(.top, 4)
-        .padding(.bottom, 14)
-        .foregroundStyle(.white)
-    }
-
-    private var footer: some View {
-        HStack(spacing: 6) {
-            Spacer()
-            Chip(tr("Login", "Login", "Inicio"), on: launchAtLogin) {
-                launchAtLogin.toggle()
-                setLaunchAtLogin(launchAtLogin)
-            }
-            Chip("Notch", on: showNotch) { showNotch.toggle() }
-            IconButton("gearshape", label: tr("Settings", "Ajustes", "Ajustes"), action: openSettings)
-            IconButton(store.loading ? "ellipsis" : "arrow.clockwise", label: tr("Refresh", "Atualizar", "Actualizar")) {
-                Task { await store.refresh(force: true) }
-            }
-            IconButton("power", label: tr("Quit", "Sair", "Salir")) { NSApp.terminate(nil) }
-        }
-    }
-}
-
-// MARK: - Hover
-
-/// Quando o notch expande e recolhe. Puro (o ponteiro e o relógio entram por fora) para os testes;
-/// o NotchController só mede a área e aplica o resultado
-struct HoverState {
-    static let openDelay: TimeInterval = 0.25    // não abre quando o mouse só passa a caminho do menu
-    static let closeDelay: TimeInterval = 0.3
-    private(set) var expanded = false
-    private var insideSince: Date?
-    private var outsideSince: Date?
-    private var heldClosed = false               // recolhido ao abrir uma janela: espera o ponteiro sair
-
-    /// Um passo do timer; inside = o ponteiro está na área atual (painel expandido, ou notch e orelhas)
-    mutating func update(inside: Bool, now: Date) {
-        if inside {
-            outsideSince = nil
-            guard !expanded, !heldClosed else { return }
-            let since = insideSince ?? now
-            insideSince = since
-            if now.timeIntervalSince(since) > Self.openDelay { set(true) }
-        } else {
-            insideSince = nil
-            heldClosed = false
-            guard expanded else { return }
-            let since = outsideSince ?? now
-            outsideSince = since
-            if now.timeIntervalSince(since) > Self.closeDelay { set(false) }
-        }
-    }
-
-    /// Abrir uma janela recolhe na hora, para ela não ficar sob o painel; só expande de novo quando o ponteiro
-    /// sair da área e voltar
-    mutating func dismiss() {
-        set(false)
-        heldClosed = true
-    }
-
-    /// Sem tela com notch (ou notch desligado): recolhe sem segurar
-    mutating func collapse() { set(false) }
-
-    private mutating func set(_ on: Bool) {
-        expanded = on
-        insideSince = nil
-        outsideSince = nil
-    }
-}
-
-// MARK: - Janela
-
-@MainActor
-final class NotchController {
-    private let model = NotchModel()
-    private let panel: NSPanel
-    private var notchRect: NSRect = .zero        // área do notch em coordenadas de tela
-    private var hover = HoverState()
-    private let store: Store
-
-    init(store: Store) {
-        self.store = store
-        panel = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
-        panel.hasShadow = false
-        panel.level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 3)
-        panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
-        panel.ignoresMouseEvents = true
-        let host = NSHostingView(rootView: NotchView(store: store, model: model) { [weak self] in self?.openSettings() })
-        host.sizingOptions = []
-        panel.contentView = host
-
-        NotificationCenter.default.addObserver(
-            forName: NSApplication.didChangeScreenParametersNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.layout() }
-        }
-        Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.tick() }
-        }
-        layout()
-    }
-
-    static var enabled: Bool { UserDefaults.standard.object(forKey: showNotchKey) as? Bool ?? true }
-
-    /// Posiciona no monitor com notch; some se não houver nenhum (ex.: tampa fechada + monitor externo)
-    private func layout() {
-        guard Self.enabled,
-              let screen = NSScreen.screens.first(where: { $0.safeAreaInsets.top > 0 }),
-              let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea
-        else {
-            hover.collapse()
-            apply()
-            panel.orderOut(nil)
-            AppState.shared.notchVisible = false
-            return
-        }
-
-        let top = screen.frame.maxY
-        let height = screen.safeAreaInsets.top
-        notchRect = NSRect(x: left.maxX, y: top - height, width: right.minX - left.maxX, height: height)
-        model.notchSize = notchRect.size
-        let frame = NSRect(
-            x: notchRect.midX - expandedWidth / 2 - 40,
-            y: top - windowHeight,
-            width: expandedWidth + 80,
-            height: windowHeight
-        )
-        panel.setFrame(frame, display: true)
-        panel.orderFrontRegardless()
-        AppState.shared.notchVisible = true
-    }
-
-    private func tick() {
-        if Self.enabled != panel.isVisible { layout() }
-        guard panel.isVisible else { return }
-
-        let area: NSRect
-        if hover.expanded {
-            let height = notchRect.height + model.contentHeight
-            area = NSRect(x: notchRect.midX - expandedWidth / 2, y: notchRect.maxY - height, width: expandedWidth, height: height)
-        } else {
-            area = notchRect.insetBy(dx: -earWidth, dy: 0)
-        }
-
-        let wasExpanded = hover.expanded
-        hover.update(inside: area.insetBy(dx: -2, dy: -2).contains(NSEvent.mouseLocation), now: Date())
-        if hover.expanded != wasExpanded { apply() }
-    }
-
-    /// Engrenagem: recolhe antes de abrir, senão o painel (acima do menu) cobre a janela dos Ajustes
-    private func openSettings() {
-        hover.dismiss()
-        apply()
-        SettingsWindow.shared.show(store: store)
-    }
-
-    private func apply() {
-        model.expanded = hover.expanded
-        panel.ignoresMouseEvents = !hover.expanded
-        if hover.expanded { Task { await store.refresh(network: false) } }   // abrir não faz requisição
     }
 }

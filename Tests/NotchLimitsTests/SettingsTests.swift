@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 import UserNotifications
 @testable import NotchLimits
@@ -8,6 +9,63 @@ import UserNotifications
 struct SettingsTests {
     let home = TempDir(files: [".claude.json", ".claude-work/.claude.json", ".codex/auth.json"])
     var file: String { "\(home.path)/.config/notch-limits/accounts.json" }
+
+    @Test func settingsExtendsBehindTheNativeWindowControls() {
+        _ = NSApplication.shared
+        let view = Color.clear.frame(width: 200, height: 150)
+        let settings = SettingsWindow.makeWindow(view, title: "Settings", integratedHeader: true)
+        let utility = SettingsWindow.makeWindow(view, title: "Utility")
+        #expect(settings.styleMask.contains(.fullSizeContentView))
+        #expect(settings.styleMask.contains(.miniaturizable))
+        #expect(settings.frame.size == CGSize(width: 200, height: 150))
+        #expect(settings.contentView?.frame.size == settings.frame.size)
+        #expect(!utility.styleMask.contains(.fullSizeContentView))
+        #expect(utility.isOpaque)
+        #expect(utility.backgroundColor == .black)
+        #expect(!settings.isOpaque)
+        #expect(settings.backgroundColor == .clear)
+    }
+
+    @Test func settingsBackdropFollowsAppearanceChangesWhileOpen() throws {
+        guard NotchAppearance.glassAvailable, !NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency else { return }
+        _ = NSApplication.shared
+        let suite = "notch-limits-settings-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(NotchAppearance.classic.rawValue, forKey: NotchAppearance.preferenceKey)
+        let model = makeSettings(Applied())
+        let notifications = NotificationSettings(isOn: false, save: { _ in }, requestPermission: { false }, authorization: { .denied })
+        let view = SettingsView(model: model, notifications: notifications, defaults: defaults)
+        let window = SettingsWindow.makeWindow(view)
+        let content = try #require(window.contentView)
+
+        #expect(!hasDesktopBlur(content))
+        defaults.set(NotchAppearance.liquidGlass.rawValue, forKey: NotchAppearance.preferenceKey)
+        RunLoop.current.run(until: Date().addingTimeInterval(0.15))
+        content.layoutSubtreeIfNeeded()
+        #expect(hasDesktopBlur(content))
+        defaults.set(NotchAppearance.classic.rawValue, forKey: NotchAppearance.preferenceKey)
+        RunLoop.current.run(until: Date().addingTimeInterval(0.15))
+        content.layoutSubtreeIfNeeded()
+        #expect(!hasDesktopBlur(content))
+    }
+
+    private func hasDesktopBlur(_ view: NSView) -> Bool {
+        if let effect = view as? NSVisualEffectView, effect.blendingMode == .behindWindow { return true }
+        return view.subviews.contains(where: hasDesktopBlur)
+    }
+
+    @Test(arguments: [false, true])
+    func optionChipsHaveRoomToClickAndWrap(usesLiquidGlass: Bool) {
+        _ = NSApplication.shared
+        let chip = Chip("Flotar en pantallas sin notch", on: false) {}
+            .environment(\.usesLiquidGlass, usesLiquidGlass)
+        let fullSize = NSHostingView(rootView: chip).fittingSize
+        let constrainedSize = NSHostingView(rootView: chip.frame(width: 120)).fittingSize
+
+        #expect(fullSize.height >= 32)
+        #expect(constrainedSize.height > fullSize.height)
+    }
 
     /// Guarda cada lista aplicada ao Store
     final class Applied {

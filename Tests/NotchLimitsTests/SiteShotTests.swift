@@ -14,6 +14,8 @@ struct SiteShots {
 
     /// Painel aberto com as três contas: "Best now", ritmo em laranja e o ritmo neutro do Codex
     @Test func notchPanel() throws {
+        // O compositor do macOS não renderiza a refração no bitmap usado pelo site.
+        fixtures.defaults.set(NotchAppearance.classic.rawValue, forKey: NotchAppearance.preferenceKey)
         let model = NotchModel()
         model.expanded = true
         let panel = NotchView(
@@ -31,13 +33,12 @@ struct SiteShots {
         try Snapshot.render(panel, backdrop: false, appearance: nil, name: "site-notch-panel")
     }
 
-    /// Ajustes com as três contas encontradas, todas visíveis, e as notificações ligadas
-    @Test func settings() async throws {
+    /// A seção Contas com as três contas encontradas e visíveis.
+    @Test func settings() throws {
         let home = fixtures.settingsHome()
         let settings = AccountSettings(file: home.file, home: home.dir.path) { _ in }
         settings.reload()
-        let on = fixtures.notifications(on: true)
-        await on.reload()
-        try fixtures.renderSettings(settings, notifications: on, name: "site-settings")
+        let view = SettingsView(model: settings, notifications: fixtures.notifications(on: false), defaults: fixtures.defaults)
+        try Snapshot.render(window: SettingsWindow.makeWindow(view), name: "site-settings")
     }
 }

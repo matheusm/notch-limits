@@ -14,11 +14,26 @@ struct AlertState: Equatable {
     var percent: Double
     var resetsAt: Date?
     var warned: Bool
+    var periodID = UUID()
 }
 
 enum LimitAlert: Equatable {
     case nearLimit(account: String, window: WindowKind)
     case availableAgain(account: String, window: WindowKind)
+
+    var key: AlertKey {
+        switch self {
+        case let .nearLimit(account, window), let .availableAgain(account, window):
+            AlertKey(account: account, window: window)
+        }
+    }
+
+    var noticeKind: QuotaNoticeKind {
+        switch self {
+        case .nearLimit: .nearLimit
+        case .availableAgain: .reset
+        }
+    }
 }
 
 /// Compara o estado anterior com o uso atual e devolve os avisos e o novo estado.
@@ -62,7 +77,12 @@ private func accountAlerts(_ id: String, windows: [LimitWindow], previous: [Aler
             warned = true
             if crossing.map({ level > $0.level }) ?? true { crossing = (window.kind, level) }
         }
-        state[key] = AlertState(percent: level, resetsAt: window.resetsAt, warned: warned)
+        state[key] = AlertState(
+            percent: level,
+            resetsAt: window.resetsAt,
+            warned: warned,
+            periodID: periodEnded ? UUID() : old.periodID
+        )
     }
     var alerts: [LimitAlert] = []
     if let crossing { alerts.append(.nearLimit(account: id, window: crossing.window)) }
@@ -122,32 +142,77 @@ func notice(for alert: LimitAlert, accounts: [Account], usage: [String: Usage]) 
 /// Chave do toggle nos Ajustes (UserDefaults, ao lado de showNotch); ausente = desligado
 let notifyLimitsKey = "notifyLimits"
 
+struct QuotaInboxOccurrence {
+    let accountID: String
+    let event: InboxEvent
+    let kind: QuotaNoticeKind
+
+    init(alert: LimitAlert, notice: Notice, periodID: UUID, reset: Date?, date: Date, instant: ContinuousClock.Instant) {
+        accountID = alert.key.account
+        kind = alert.noticeKind
+        let lifetime = kind == .nearLimit ? min(600, reset?.timeIntervalSince(date) ?? 600) : 600
+        event = InboxEvent(
+            id: "\(periodID.uuidString)-\(kind.rawValue)",
+            kind: kind == .nearLimit ? .quotaWarning : .quotaReset,
+            title: notice.title,
+            context: notice.body,
+            admittedAt: instant,
+            expiresAt: instant + .seconds(lifetime),
+            action: .viewQuota
+        )
+    }
+}
+
 /// Guarda o estado entre atualizações do Store e posta os avisos
 @MainActor
 final class LimitNotifier {
     static let shared = LimitNotifier(
         isOn: { UserDefaults.standard.bool(forKey: notifyLimitsKey) },
-        deliver: { SystemNotifications.shared.post($0) }
+        deliver: { SystemNotifications.shared.post($0) },
+        quotaEvent: { ProtectedTools.shared.receiveQuotaEvent($0) }
     )
 
     private var state: [AlertKey: AlertState] = [:]
     private let isOn: () -> Bool
     private let deliver: (Notice) -> Void
     private let clock: () -> Date
+    private let inApp: (Notice, QuotaNoticeKind) -> Void
+    private let quotaEvent: (QuotaInboxOccurrence) -> Void
+    private let instant: () -> ContinuousClock.Instant
 
-    init(isOn: @escaping () -> Bool, deliver: @escaping (Notice) -> Void, clock: @escaping () -> Date = Date.init) {
+    init(isOn: @escaping () -> Bool,
+         deliver: @escaping (Notice) -> Void,
+         clock: @escaping () -> Date = Date.init,
+         inApp: @escaping (Notice, QuotaNoticeKind) -> Void = { _, _ in },
+         instant: @escaping () -> ContinuousClock.Instant = { .now },
+         quotaEvent: @escaping (QuotaInboxOccurrence) -> Void = { _ in }) {
         self.isOn = isOn
         self.deliver = deliver
         self.clock = clock
+        self.inApp = inApp
+        self.instant = instant
+        self.quotaEvent = quotaEvent
     }
 
-    /// O estado anda sempre, mas só posta com o toggle ligado: ligar depois nunca repete um cruzamento antigo
+    /// O estado anda sempre: nenhum canal repete um cruzamento antigo quando é ligado.
     func update(accounts: [Account], usage: [String: Usage]) {
-        let result = limitAlerts(previous: state, accounts: accounts, usage: usage, now: clock())
+        let date = clock()
+        let time = instant()
+        let previous = state
+        let result = limitAlerts(previous: previous, accounts: accounts, usage: usage, now: date)
         state = result.state
-        guard isOn() else { return }
+        let systemEnabled = isOn()
         for alert in result.alerts {
-            if let notice = notice(for: alert, accounts: accounts, usage: usage) { deliver(notice) }
+            guard let notice = notice(for: alert, accounts: accounts, usage: usage) else { continue }
+            inApp(notice, alert.noticeKind)
+            let key = alert.key
+            let period = alert.noticeKind == .nearLimit ? state[key] : previous[key]
+            if let period {
+                quotaEvent(QuotaInboxOccurrence(
+                    alert: alert, notice: notice, periodID: period.periodID, reset: period.resetsAt, date: date, instant: time
+                ))
+            }
+            if systemEnabled { deliver(notice) }
         }
     }
 }

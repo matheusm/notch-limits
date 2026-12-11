@@ -14,18 +14,59 @@ private let snapshotDir = ProcessInfo.processInfo.environment["SNAPSHOT_DIR"]
 @Suite("Snapshots", .enabled(if: snapshotDir != nil), .serialized)
 struct Snapshots {
     let now = Date()
-    /// Defaults vazios e só para leitura: nenhum snapshot lê nem grava o UserDefaults real
+    /// Cada snapshot usa seus próprios defaults, sem tocar nas preferências reais
     let defaults = UserDefaults(suiteName: "notch-limits-snapshots-\(UUID().uuidString)")!
 
     @Test func notchPanel() throws {
-        let store = fixtureStore()
+        try renderNotch(fixtureStore(), name: "notch-panel")
+    }
+
+    @Test func notchPanelWithRestoredReading() throws {
+        try renderNotch(fixtureStore(restored: true), name: "notch-panel-restored")
+    }
+
+    @Test func notchPanelScrollsWhenItHasLittleRoom() throws {
         let model = NotchModel()
         model.expanded = true
+        model.panelHeight = 190
+        let panel = NotchView(store: fixtureStore(showHistory: true), model: model, openSettings: {}, defaults: defaults)
+            .frame(width: 460)
+            .fixedSize(horizontal: false, vertical: true)
+        try Snapshot.render(panel, backdrop: true, appearance: nil, name: "notch-panel-scrolls")
+    }
+
+    func renderNotch(_ store: Store, name: String, floating: Bool = false, section: QuotaPanelSection = .quotas) throws {
+        let model = NotchModel()
+        model.floating = floating
+        model.expanded = true
+        model.selectedSection = section
         let panel = NotchView(store: store, model: model, openSettings: {}, launchAtLogin: { true }, defaults: defaults)
             .frame(width: 460)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.bottom, 28)   // espaço para a sombra do painel
-        try Snapshot.render(panel, backdrop: true, appearance: nil, name: "notch-panel")
+        try Snapshot.render(panel, backdrop: true, appearance: nil, name: name)
+    }
+
+    @Test func floatingQuotaPanel() throws {
+        let model = NotchModel()
+        model.floating = true
+        let panel = NotchView(store: fixtureStore(), model: model, openSettings: {}, launchAtLogin: { true }, defaults: defaults)
+            .frame(width: 460)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.vertical, 8)
+        try Snapshot.render(panel, backdrop: true, appearance: nil, name: "floating-quota-pill")
+
+        model.expanded = true
+        try Snapshot.render(panel.padding(.bottom, 20), backdrop: true, appearance: nil, name: "floating-quota-panel")
+        let folder = URL(fileURLWithPath: try #require(snapshotDir))
+        let bytes = try Data(contentsOf: folder.appendingPathComponent("floating-quota-panel.png"))
+        let expanded = try #require(NSBitmapImageRep(data: bytes))
+        #expect(expanded.pixelsHigh > 200)
+    }
+
+    @Test func panelWithQuotaHistory() throws {
+        let view = ContentView(store: fixtureStore(showHistory: true), launchAtLogin: true, defaults: defaults)
+        try Snapshot.render(view, backdrop: false, appearance: .aqua, name: "quota-history-panel")
     }
 
     /// Sem forçar a aparência: o que o MenuBarExtra mostra com a aparência atual do sistema
@@ -34,11 +75,68 @@ struct Snapshots {
         try Snapshot.render(view, backdrop: false, appearance: nil, name: "menu-bar-panel")
     }
 
+    @Test func menuBarPanelScrollsOnAShortDisplay() throws {
+        let view = ContentView(store: fixtureStore(showHistory: true), launchAtLogin: true, defaults: defaults)
+            .scrollable(maxHeight: 210)
+        try Snapshot.render(view, backdrop: false, appearance: .aqua, name: "menu-bar-panel-scrolls")
+    }
+
+    @Test func menuBarPanelWithRestoredReading() throws {
+        let view = ContentView(store: fixtureStore(restored: true), launchAtLogin: true, defaults: defaults)
+        try Snapshot.render(view, backdrop: false, appearance: nil, name: "menu-bar-panel-restored")
+    }
+
     /// Sistema no modo claro: o painel tem de continuar preto
     @Test func menuBarPanelInLightMode() throws {
         let view = ContentView(store: fixtureStore(), launchAtLogin: true, defaults: defaults)
             .environment(\.colorScheme, .light)
         try Snapshot.render(view, backdrop: false, appearance: .aqua, name: "menu-bar-panel-light")
+    }
+
+    @Test func keyboardQuotaPanel() throws {
+        let view = ContentView(store: fixtureStore(), launchAtLogin: true, defaults: defaults)
+        try Snapshot.render(window: QuotaPanel.makePanel(view, maxHeight: 720), name: "keyboard-quota-panel")
+    }
+
+    @Test(arguments: [false, true])
+    func fileShelfInEachPanel(populated: Bool) throws {
+        defaults.set(true, forKey: FileShelf.preferenceKey)
+        let store = fixtureStore()
+        let dir = TempDir()
+        if populated {
+            let notes = URL(fileURLWithPath: dir.write("Release notes.md", "draft"))
+            let unavailable = URL(fileURLWithPath: dir.write("Mockup.png", "placeholder"))
+            #expect(store.fileShelf.add([notes, unavailable]))
+            try FileManager.default.removeItem(at: unavailable)
+            store.fileShelf.refreshAvailability()
+        }
+        let state = populated ? "populated" : "empty"
+        let menu = ContentView(store: store, launchAtLogin: true, defaults: defaults)
+            .environment(\.initialQuotaPanelSection, .clipboard)
+        try renderNotch(store, name: "notch-file-shelf-\(state)", section: .clipboard)
+        try renderNotch(store, name: "floating-file-shelf-\(state)", floating: true, section: .clipboard)
+        try Snapshot.render(menu, backdrop: false, appearance: .aqua, name: "menu-bar-file-shelf-\(state)")
+        try Snapshot.render(window: QuotaPanel.makePanel(menu, maxHeight: 720), name: "keyboard-file-shelf-\(state)")
+    }
+
+    @Test func settingsWithFileShelfOn() throws {
+        defaults.set(true, forKey: FileShelf.preferenceKey)
+        let home = settingsHome()
+        let settings = AccountSettings(file: home.file, home: home.dir.path) { _ in }
+        settings.reload()
+        try renderSettings(settings, notifications: notifications(on: false), name: "settings-file-shelf-on", section: .clipboard)
+    }
+
+    @Test func settingsWithShortcutOn() throws {
+        let shortcut = QuotaShortcut(key: .letterJ, register: { _, _ in .success({}) })
+        shortcut.setOn(true)
+        try renderShortcutSettings(shortcut, name: "settings-shortcut-on")
+    }
+
+    @Test func settingsWithShortcutInUse() throws {
+        let shortcut = QuotaShortcut(register: { _, _ in .failure(.inUse) })
+        shortcut.setOn(true)
+        try renderShortcutSettings(shortcut, name: "settings-shortcut-in-use")
     }
 
     @Test func settingsWithNotificationsOff() throws {
@@ -57,6 +155,40 @@ struct Snapshots {
         let on = notifications(on: true)
         await on.reload()
         try renderSettings(settings, notifications: on, name: "settings-notifications-on")
+    }
+
+    @Test func settingsWithQuotaRestorationOn() throws {
+        let home = settingsHome()
+        let settings = AccountSettings(file: home.file, home: home.dir.path) { _ in }
+        settings.reload()
+        let view = SettingsView(model: settings, notifications: notifications(on: false), defaults: defaults, restoreQuotas: true)
+        try Snapshot.render(window: SettingsWindow.makeWindow(view), name: "settings-quota-restoration-on")
+    }
+
+    @Test func settingsWithSlowHoverOn() throws {
+        let home = settingsHome()
+        let settings = AccountSettings(file: home.file, home: home.dir.path) { _ in }
+        settings.reload()
+        defaults.set(true, forKey: slowNotchHoverKey)
+        try renderSettings(settings, notifications: notifications(on: false), name: "settings-slow-hover-on", section: .notch)
+    }
+
+    @Test func settingsWithFloatingQuotaPanelOn() throws {
+        let home = settingsHome()
+        let settings = AccountSettings(file: home.file, home: home.dir.path) { _ in }
+        settings.reload()
+        defaults.set(true, forKey: showFloatingQuotaPanelKey)
+        try renderSettings(settings, notifications: notifications(on: false), name: "settings-floating-quota-on", section: .notch)
+    }
+
+    @Test func settingsWithQuotaHistoryOn() throws {
+        let home = settingsHome()
+        let settings = AccountSettings(file: home.file, home: home.dir.path) { _ in }
+        settings.reload()
+        let history = QuotaHistory(defaults: defaults)
+        history.setOn(true, at: now)
+        let view = SettingsView(model: settings, notifications: notifications(on: false), history: history, defaults: defaults)
+        try Snapshot.render(window: SettingsWindow.makeWindow(view), name: "settings-history-on")
     }
 
     /// Notificações desligadas no sistema: a legenda que manda para os Ajustes do Sistema
@@ -85,7 +217,7 @@ struct Snapshots {
         let home = settingsHome()
         let settings = AccountSettings(file: home.file, home: home.dir.path) { _ in }
         settings.reload()
-        let view = SettingsView(model: settings, notifications: notifications(on: false), maxHeight: 220)
+        let view = SettingsView(model: settings, notifications: notifications(on: false), maxHeight: 220, defaults: defaults)
         try Snapshot.render(window: SettingsWindow.makeWindow(view), name: "settings-scrolls")
     }
 
@@ -104,7 +236,14 @@ struct Snapshots {
 
 extension Snapshots {
     /// Três contas: "Melhor agora" na primeira, ritmo e janela acima de 70% na segunda, ritmo neutro na semana do Codex
-    func fixtureStore() -> Store {
+    func fixtureStore(
+        showHistory: Bool = false,
+        restored: Bool = false,
+        focusTimer: FocusTimer? = nil,
+        clipboard: ClipboardHistory? = nil,
+        focusUtility: FocusUtility? = nil,
+        activityDefaults: UserDefaults? = nil
+    ) -> Store {
         let claude = Account(name: "Claude", glyph: .claude, provider: .claude(configDir: "/Users/me/.claude"))
         let work = Account(
             name: "Claude Work",
@@ -112,7 +251,19 @@ extension Snapshots {
             provider: .claude(configDir: "/Users/me/.claude-work")
         )
         let codex = Account(name: "Codex", glyph: .codex, provider: .codex(home: "/Users/me/.codex"))
-        let store = Store(accounts: [claude, work, codex], local: { _ in nil }, remote: { _ in Usage() }, autoRefresh: false)
+        let history = QuotaHistory()
+        if showHistory { history.setOn(true, at: now - 7 * 86_400) }
+        let store = Store(
+            accounts: [claude, work, codex],
+            local: { _ in nil },
+            remote: { _ in Usage() },
+            history: history,
+            autoRefresh: false,
+            focusTimer: focusTimer,
+            focusUtility: focusUtility,
+            clipboardHistory: clipboard,
+            activityDefaults: activityDefaults
+        )
         let updated = now.addingTimeInterval(-120)
         let hour: TimeInterval = 3600
         store.usage = [
@@ -124,8 +275,9 @@ extension Snapshots {
             // sessão em 80% com 3 h de 5 h passadas: o ritmo chega a 100% antes do reset
             work.id: Usage(
                 windows: [window(.session(hours: 5), 80, resetsAt: now + 2 * hour), window(.weekly, 46, resetsAt: now + 50 * hour)],
-                plan: "pro",
-                updatedAt: updated
+                plan: restored ? nil : "pro",
+                updatedAt: updated,
+                isRestored: restored
             ),
             codex.id: Usage(
                 windows: [window(.session(hours: 5), 12, resetsAt: now + 4 * hour), window(.weekly, 30, resetsAt: now + 120 * hour)],
@@ -133,6 +285,11 @@ extension Snapshots {
                 updatedAt: updated
             ),
         ]
+        for (daysAgo, peak) in [(5, 43.0), (3, 91.0), (2, 73.0)] {
+            let day = now - Double(daysAgo) * 86_400
+            history.record(accounts: store.accounts, usage: [work.id: usage(minutesAgo: 1, percent: peak, now: day)], at: day)
+        }
+        history.record(accounts: store.accounts, usage: store.usage.filter { $0.key != codex.id }, at: now)
         return store
     }
 
@@ -146,8 +303,24 @@ extension Snapshots {
         NotificationSettings(isOn: on, save: { _ in }, requestPermission: { true }, authorization: { status })
     }
 
-    func renderSettings(_ settings: AccountSettings, notifications: NotificationSettings, name: String) throws {
-        let window = SettingsWindow.makeWindow(SettingsView(model: settings, notifications: notifications))
+    func renderShortcutSettings(_ shortcut: QuotaShortcut, name: String) throws {
+        let home = settingsHome()
+        let model = AccountSettings(file: home.file, home: home.dir.path) { _ in }
+        model.reload()
+        let view = SettingsView(
+            model: model, notifications: notifications(on: false), defaults: defaults, shortcut: shortcut, initialSection: .notch
+        )
+        try Snapshot.render(window: SettingsWindow.makeWindow(view), name: name)
+    }
+
+    func renderSettings(
+        _ settings: AccountSettings,
+        notifications: NotificationSettings,
+        name: String,
+        section: SettingsSection = .accounts
+    ) throws {
+        let view = SettingsView(model: settings, notifications: notifications, defaults: defaults, initialSection: section)
+        let window = SettingsWindow.makeWindow(view)
         try Snapshot.render(window: window, name: name)
     }
 }

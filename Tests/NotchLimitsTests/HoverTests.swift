@@ -27,9 +27,30 @@ struct HoverTests {
 
     @Test func pointerRestingInsideExpandsOnlyAfterTheDelay() {
         var hover = HoverState()
-        move(&hover, inside: true, for: 0.2, from: start)
-        #expect(!hover.expanded)   // só passando a caminho do menu
-        move(&hover, inside: true, for: 0.2, from: start + 0.2)
+        hover.update(inside: true, now: start)
+        hover.update(inside: true, now: start + 0.14)
+        #expect(!hover.expanded)
+        hover.update(inside: true, now: start + 0.16)
+        #expect(hover.expanded)
+    }
+
+    @Test func slowHoverRequiresThePointerToRestLonger() {
+        var hover = HoverState()
+        hover.update(inside: true, now: start, slowHover: true)
+        hover.update(inside: true, now: start + 0.59, slowHover: true)
+        #expect(!hover.expanded)
+        hover.update(inside: true, now: start + 0.61, slowHover: true)
+        #expect(hover.expanded)
+    }
+
+    @Test func leavingBeforeTheSlowDelayRestartsIt() {
+        var hover = HoverState()
+        hover.update(inside: true, now: start, slowHover: true)
+        hover.update(inside: false, now: start + 0.4, slowHover: true)
+        hover.update(inside: true, now: start + 0.5, slowHover: true)
+        hover.update(inside: true, now: start + 0.9, slowHover: true)
+        #expect(!hover.expanded)
+        hover.update(inside: true, now: start + 1.2, slowHover: true)
         #expect(hover.expanded)
     }
 

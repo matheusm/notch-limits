@@ -496,7 +496,7 @@ footer .guides .all { font-weight: 600; }
         View on GitHub
       </a>
     </div>
-    <p class="meta">Free &amp; open source · macOS 14+ · Apple Silicon &amp; Intel · 3 MB download</p>
+    <p class="meta">Free &amp; open source · macOS 14+ · Apple Silicon &amp; Intel</p>
     <div class="cmd">
       <code><b>$ </b>curl -fsSL https://raw.githubusercontent.com/matheusm/notch-limits/main/install.sh | bash</code>
       <button class="copy" type="button" data-copy="curl -fsSL https://raw.githubusercontent.com/matheusm/notch-limits/main/install.sh | bash">Copy</button>
@@ -549,12 +549,12 @@ footer .guides .all { font-weight: 600; }
   <section class="wrap" id="accounts">
     <div class="split">
       <div>
-        <a class="tag reveal" href="/changelog#v1.1.0">New in 1.1</a>
+        <a class="tag reveal" href="/changelog#v1.2.0">New in 1.2</a>
         <h2 class="reveal">Every account you juggle.</h2>
         <p class="lede reveal">Personal Max, a work Team plan, a ChatGPT plan for Codex: each gets its own ring and its own icon. Sign in once per config folder and notch-limits finds it. No JSON to write.</p>
         <ul class="points reveal">
           <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg><span><strong>Found automatically.</strong> Accounts in <code>~/.claude*</code> and <code>~/.codex*</code> show up at launch and whenever you open Settings. Folders kept anywhere else still go in <code>accounts.json</code> by hand.</span></li>
-          <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg><span><strong>Settings, no restart.</strong> Show, hide, rename, reorder and pick an icon from the gear. Changes apply at once, without a network request.</span></li>
+          <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg><span><strong>Redesigned Settings.</strong> Show, hide, rename or reorder accounts and choose their icons. On macOS 26, switch between Liquid Glass and Classic black in the Notch tab.</span></li>
         </ul>
       </div>
       <div class="reveal">
@@ -572,7 +572,7 @@ footer .guides .all { font-weight: 600; }
           </div>
         </div>
         <figure class="shot shot--window">
-          <img src="/shots/settings.webp" width="380" height="373" loading="lazy" decoding="async" alt="The notch-limits Settings window. Accounts: Claude (~/.claude), Claude Work (~/.claude-work) and Codex (~/.codex), each marked Shown, with arrows to reorder them. Notifications: &ldquo;Notify at 90% and when a limit resets&rdquo; is on. A note says accounts in ~/.claude* and ~/.codex* are found automatically and changes are saved to ~/.config/notch-limits/accounts.json.">
+          <img src="/shots/settings.webp" width="440" height="520" loading="lazy" decoding="async" alt="Notch Limits Settings with the Accounts section selected, three visible accounts, and tabs for Notch, Pomodoro, Clipboard, and Tools.">
           <figcaption>Settings, after signing in to a second Claude Code account in <code>~/.claude-work</code>.</figcaption>
         </figure>
       </div>
@@ -582,7 +582,6 @@ footer .guides .all { font-weight: 600; }
   <section class="wrap" id="signals">
     <div class="split">
       <div>
-        <a class="tag reveal" href="/changelog#v1.1.0">New in 1.1</a>
         <h2 class="reveal">Know before you hit it.</h2>
         <p class="lede reveal">A percentage says where you are, not whether you'll make it to the reset. notch-limits now projects your pace, points to the account with the most headroom, and can tell you when a limit is close or free again.</p>
       </div>

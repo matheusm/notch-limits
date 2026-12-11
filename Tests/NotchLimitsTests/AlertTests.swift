@@ -298,6 +298,35 @@ struct NotifierTests {
         notice(for: alert, accounts: [work], usage: [work.id: Usage(windows: [limit])])
     }
 
+    @Test func quotaInboxUsesTheEndedPeriodAndExpiresAtTheOriginalReset() throws {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        let reset = start.addingTimeInterval(120)
+        let anchor = ContinuousClock.now
+        var civil = start
+        var instant = anchor
+        var notices: [Notice] = []
+        var events: [QuotaInboxOccurrence] = []
+        let notifier = LimitNotifier(
+            isOn: { true },
+            deliver: { notices.append($0) },
+            clock: { civil },
+            instant: { instant },
+            quotaEvent: { events.append($0) }
+        )
+        notifier.update(accounts: [work], usage: reading(85, resetsAt: reset, at: civil))
+        notifier.update(accounts: [work], usage: reading(95, resetsAt: reset, at: civil))
+        civil = reset
+        instant = anchor + .seconds(120)
+        notifier.update(accounts: [work], usage: reading(95, resetsAt: reset, at: start))
+        #expect(events.map(\.kind) == [.nearLimit, .reset])
+        let warning = try #require(events.first?.event)
+        let renewal = try #require(events.last?.event)
+        #expect(warning.expiresAt == instant)
+        #expect(renewal.expiresAt == instant + .seconds(600))
+        #expect(warning.id.split(separator: "-").dropLast() == renewal.id.split(separator: "-").dropLast())
+        #expect(notices.map(\.id) == ["\(work.id)#near", "\(work.id)#available"])
+    }
+
     /// Desligado, o estado anda mesmo assim: ligar depois não repete um cruzamento antigo
     @Test func crossingsWhileOffAreNeverReplayedWhenTurnedOn() {
         let fake = FakeNotifications()
