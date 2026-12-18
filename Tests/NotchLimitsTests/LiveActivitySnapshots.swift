@@ -62,13 +62,13 @@ extension Snapshots {
         }
     }
 
-    private func activitySnapshotStore() async -> Store {
+    func activitySnapshotStore(trackTitle: String = "A long song title for a compact presentation") async -> Store {
         let workflow = await workflowSnapshotModel(meetingLead: 120)
         let baseline = fixtureStore()
         let process = CatalogMediaProcess(pid: 7, identity: NSObject())
         let backend = CatalogMediaTests.backend(process) { _, _, _, _, _ in
             .success(.playback(.playing(CatalogTrack(
-                title: "A long song title for a compact presentation", subtitle: "An example artist", active: true
+                title: trackTitle, subtitle: "An example artist", active: true
             )), playing: true))
         }
         let player = CatalogMediaPlayer(backend: backend)

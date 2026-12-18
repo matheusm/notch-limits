@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>notch-limits: Claude Code &amp; Codex usage limits in your Mac's notch</title>
-<meta name="description" content="Free, open-source macOS app that shows your Claude Code and OpenAI Codex usage limits (5-hour session, weekly, per-model) as progress rings around the MacBook notch. Multiple accounts, local-first, native SwiftUI.">
+<meta name="description" content="See Claude Code and OpenAI Codex usage limits at your Mac's notch, alongside focus timers, meetings, music and file tools. Free, open source and local-first.">
 <link rel="canonical" href="https://notch-limits.vercel.app/">
 <meta name="google-site-verification" content="_I6Uqu3v1ks0FwAOlHEPjMaZ3eochkJIUrUy8Np1wsc">
 <meta name="theme-color" content="#060708">
@@ -14,7 +14,7 @@
 <meta property="og:site_name" content="notch-limits">
 <meta property="og:url" content="https://notch-limits.vercel.app/">
 <meta property="og:title" content="notch-limits: Claude Code & Codex usage limits, right at your Mac's notch">
-<meta property="og:description" content="One ring per account around the MacBook notch. Hover for every limit and when it resets. Free and open source.">
+<meta property="og:description" content="Claude Code and Codex quota rings, live activities, focus timers, music and file tools at your Mac's notch. Free and open source.">
 <meta property="og:image" content="https://notch-limits.vercel.app/og/home.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -35,7 +35,7 @@
       "@type": "SoftwareApplication",
       "name": "Notch Limits",
       "alternateName": "notch-limits",
-      "description": "Free, open-source macOS app that shows your Claude Code and OpenAI Codex usage limits (5-hour session, weekly, per-model) as progress rings around the MacBook notch. Multiple accounts, local-first, native SwiftUI.",
+      "description": "Free, open-source macOS app for local-first Claude Code and OpenAI Codex usage tracking at the MacBook notch, with live activities, focus timers, macOS Calendar and Reminders, media controls, clipboard and file tools.",
       "applicationCategory": "DeveloperApplication",
       "operatingSystem": "macOS 14 or later",
       "offers": {
@@ -246,7 +246,7 @@ a.tag:focus-visible { border-radius: 99px; }
   font-size: clamp(54px, 10.4vw, 124px);
   line-height: .95; letter-spacing: -.04em; font-weight: 700;
 }
-.hero .sub { font-size: clamp(19px, 2.2vw, 26px); line-height: 1.35; color: var(--ink-2); margin: 20px auto 0; max-width: 24ch; letter-spacing: -.01em; }
+.hero .sub { font-size: clamp(19px, 2.2vw, 26px); line-height: 1.35; color: var(--ink-2); margin: 20px auto 0; max-width: 36ch; letter-spacing: -.01em; text-wrap: balance; }
 .cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 38px; }
 .btn {
   display: inline-flex; align-items: center; gap: 9px;
@@ -327,7 +327,7 @@ a.tag:focus-visible { border-radius: 99px; }
 .flow__api { display: grid; gap: 6px; padding: 11px 14px; border-radius: 10px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08); color: var(--ink-2); }
 .flow__api code { color: var(--ink-2); overflow-wrap: anywhere; }
 pre.code + .flow { margin-top: 12px; }
-/* Print real dos Ajustes (scripts/site-shots.sh), na mesma moldura do .flow */
+/* Prints do app (scripts/site-shots.sh), na mesma moldura do .flow */
 .shot {
   margin: 12px 0 0; padding: 22px 22px 0; border-radius: 16px; background: var(--ground-lift);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06), 0 30px 60px -30px rgba(0, 0, 0, .8);
@@ -337,6 +337,17 @@ pre.code + .flow { margin-top: 12px; }
   box-shadow: 0 0 0 1px rgba(255, 255, 255, .08), 0 18px 40px -12px rgba(0, 0, 0, .7);
 }
 .shot figcaption { padding: 14px 0 16px; color: var(--ink-3); font-size: 11.5px; line-height: 1.5; text-align: center; }
+.shot--panel { width: min(100%, 532px); justify-self: center; margin: 0; padding: 0; overflow: hidden; }
+.shot--panel img { max-width: none; border-radius: 0; box-shadow: none; }
+.shot--panel figcaption { padding: 12px 16px; border-top: 1px solid var(--hair); }
+
+.feature-list {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: clamp(24px, 5vw, 72px); margin-top: clamp(32px, 5vw, 64px);
+}
+.feature-list article { border-top: 1px solid var(--hair); padding: 24px 0; }
+.feature-list h3 { font-size: 18px; }
+.feature-list p { color: var(--ink-2); margin: 8px 0 0; font-size: 15.5px; }
 
 pre.code {
   /* 20 px nas laterais: a linha do alias (63 colunas, 472 px) cabe sem rolar na coluna de 517 px do desktop */
@@ -392,6 +403,7 @@ footer .guides .all { font-weight: 600; }
   .flow__row span { text-align: left; }
   .menubar__brand span { display: none; }
   .hero { padding-top: calc(var(--bar-h) + 464px); }
+  .feature-list { grid-template-columns: minmax(0, 1fr); }
   .win { grid-template-columns: 42px 1fr 32px 96px; gap: 7px; }
   .win__pace { margin-left: 49px; }
   .hero .cmd { width: 100%; }
@@ -429,7 +441,7 @@ footer .guides .all { font-weight: 600; }
   <div class="menubar__side">
     <a class="menubar__brand" href="#top" aria-label="Notch Limits home"><img src="/favicon.png" alt="" width="18" height="18"><span>Notch Limits</span></a>
     <a class="item" href="#glance">How it reads</a>
-    <a class="item" href="#local">Local-first</a>
+    <a class="item" href="#features">Features</a>
   </div>
   <div class="menubar__side">
     <a class="item" href="https://github.com/matheusm/notch-limits">GitHub</a>
@@ -485,15 +497,15 @@ footer .guides .all { font-weight: 600; }
 <main id="top">
   <section class="hero wrap">
     <h1>notch-limits</h1>
-    <p class="sub">Claude Code &amp; Codex usage limits, right at your Mac's notch.</p>
+    <p class="sub">Claude Code &amp; Codex usage limits at your Mac's notch, alongside focus timers, meetings and music.</p>
     <div class="cta">
       <a class="btn btn--primary" href="https://github.com/matheusm/notch-limits/releases/latest/download/NotchLimits.dmg">
         <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2.5v9M5 8l4 4 4-4M3 15.5h12"/></svg>
         Download for macOS
       </a>
-      <a class="btn btn--ghost" href="https://github.com/matheusm/notch-limits">
-        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
-        View on GitHub
+      <a class="btn btn--ghost" href="#features">
+        <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3v12m-5-5 5 5 5-5"/></svg>
+        Explore features
       </a>
     </div>
     <p class="meta">Free &amp; open source · macOS 14+ · Apple Silicon &amp; Intel</p>
@@ -516,6 +528,64 @@ footer .guides .all { font-weight: 600; }
       <span><span class="ring" data-g="none" data-p="40"></span>Gray while you're fine</span>
       <span><span class="ring" data-g="none" data-p="76"></span>Orange from 70%</span>
       <span><span class="ring" data-g="none" data-p="94"></span>Red from 90%</span>
+    </div>
+  </section>
+
+  <section class="wrap" id="features" aria-labelledby="features-heading">
+    <div class="split">
+      <div>
+        <a class="tag reveal" href="/changelog#v1.2.0">New in 1.2</a>
+        <h2 class="reveal" id="features-heading">Live activities at your notch.</h2>
+        <p class="lede reveal">See your highest usage percentage alongside a focus countdown, an upcoming meeting, the track that's playing or your clock. Open the panel to join a meeting, control playback or check the optional inbox for recent app alerts. Enable the tools you want in Settings.</p>
+      </div>
+      <figure class="shot shot--panel reveal">
+        <img src="/shots/live-activities.webp" width="1064" height="1060" loading="lazy" decoding="async" alt="The open Notch Limits panel with a Design review meeting and Join button, Harbor Lights playback controls, a focus countdown, and Claude Code and Codex quotas.">
+        <figcaption>The expanded notch in Classic black with sample data.</figcaption>
+      </figure>
+    </div>
+    <div class="feature-list">
+      <article>
+        <h3>Notch, floating pill and menu bar</h3>
+        <p>Choose the display and open the notch by hovering, clicking or double-clicking. Use the floating pill or menu bar on a display without a notch, or set a global shortcut for the quota window. The panel remembers its tab during the session. Add a clock with pinned time zones, and choose Liquid Glass on macOS 26 or Classic black.</p>
+      </article>
+      <article>
+        <h3>Quota history and alerts</h3>
+        <p>Track separate accounts and exact reset times, see which account has the most headroom, and project when you'll hit a limit. Optionally restore the last reading at launch, keep seven days of local peaks, and get alerts at 90% or when a used-up window resets.</p>
+      </article>
+      <article>
+        <h3>Pomodoro and focus</h3>
+        <p>Run a Pomodoro, countdown or stopwatch. Keep quick notes and checklists with optional typing sounds, set break reminders, play ambient sounds or prevent idle system sleep. Track foreground app time in a session with a 15-, 25- or 50-minute goal, or run a Focus shortcut you set up in Shortcuts.</p>
+      </article>
+      <article>
+        <h3>Calendar and Reminders</h3>
+        <p>See upcoming events and view or create Apple Reminders using accounts configured on your Mac. Get meeting alerts and join from the notch when an event has a supported link. Enable each source and grant access in macOS.</p>
+      </article>
+      <article>
+        <h3>Music and audio</h3>
+        <p>Control the running Apple Music or Spotify desktop app after granting Automation access. Play a local audio file with optional LRC lyrics, adjustable speed and 15-second skips. Choose an audio output, adjust supported volume and mute controls, or check battery levels reported by connected Bluetooth devices.</p>
+      </article>
+      <article>
+        <h3>Clipboard and file shelf</h3>
+        <p>Keep up to 20 recent text copies in memory, skipping entries marked private. Copy an entry again, strip formatting or remove tracking from a link. Park up to five files on the drag-and-drop shelf, drag them back out or reveal them in Finder. The shelf keeps references for the current session.</p>
+      </article>
+      <article>
+        <h3>File actions and screen capture</h3>
+        <p>Read image text and QR codes, convert or compress images, export GIFs from images or short video clips, merge PDFs, and create or extract ZIPs. Send files via AirDrop, download HTTPS files or eject drives.</p>
+        <p>Capture a screen region, stitch a scrolling screenshot, open a copy for markup in Preview or record up to 60 seconds of silent video on macOS 15+.</p>
+      </article>
+      <article>
+        <h3>Text tools and presentation</h3>
+        <p>Dictate on device in supported languages with microphone and speech recognition access. Use Polish and Shorten where Apple Intelligence is available on macOS 26+. Open a teleprompter, run a manual meeting timer, mute a supported microphone or start a camera preview after granting access.</p>
+      </article>
+      <article>
+        <h3>Workstation and Mac status</h3>
+        <p>Launch apps, copy snippets, run Shortcuts, convert units, find emoji, sample colors or open web search and translation. Open Mission Control, Home or Stocks from the command palette. Tile windows with Accessibility access.</p>
+        <p>Check CPU, memory, storage, network, thermal state, power, displays and USB. Set battery alerts, check for updates, inspect file permissions, move eligible apps to Trash or enable the desktop companion.</p>
+      </article>
+      <article>
+        <h3>Developer tools and inbox</h3>
+        <p>See sampled local token totals for Claude Code, Codex and Gemini CLI, with cost estimates for supported Claude models. Inspect Terminal processes, Homebrew packages and TCP listeners, or watch a command for completion. The optional inbox collects app events such as quota alerts, battery alerts, watched commands and finished downloads.</p>
+      </article>
     </div>
   </section>
 
@@ -549,7 +619,6 @@ footer .guides .all { font-weight: 600; }
   <section class="wrap" id="accounts">
     <div class="split">
       <div>
-        <a class="tag reveal" href="/changelog#v1.2.0">New in 1.2</a>
         <h2 class="reveal">Every account you juggle.</h2>
         <p class="lede reveal">Personal Max, a work Team plan, a ChatGPT plan for Codex: each gets its own ring and its own icon. Sign in once per config folder and notch-limits finds it. No JSON to write.</p>
         <ul class="points reveal">
@@ -588,14 +657,14 @@ footer .guides .all { font-weight: 600; }
       <ul class="points reveal">
         <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg><span><strong>Pace on every bar.</strong> A faint tick marks where usage would be if spread evenly over the window. Run ahead of it and the panel says when you'll hit the limit: "At this pace: limit today 4:26 PM". It's a straight-line projection from the latest reading, shown once 15% of the window has passed.</span></li>
         <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg><span><strong>Best now.</strong> With two or more accounts of the same provider, the one with the most headroom gets a small tag. Claude and Codex accounts are ranked separately.</span></li>
-        <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg><span><strong>Notifications, if you want them.</strong> A heads-up when a limit reaches 90%, and another when a limit you hit resets: "Claude Work is available again". Off by default, no sound, no extra requests.</span></li>
+        <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg><span><strong>Optional notifications and sounds.</strong> Get a heads-up when a limit reaches 90% and when capacity returns. Alerts make no extra network requests, and you can turn on sounds for warnings and resets separately.</span></li>
       </ul>
     </div>
   </section>
 
   <section class="wrap" id="install">
     <h2 class="reveal">Install in a minute.</h2>
-    <p class="lede reveal">A tiny universal app that lives in the notch and falls back to the menu bar on Macs without one. English, Português and Español.</p>
+    <p class="lede reveal">A native Mac app for the notch, a floating pill or the menu bar. English, Português and Español.</p>
     <div class="install reveal">
       <div class="way">
         <h3>Download the app</h3>
@@ -623,7 +692,7 @@ footer .guides .all { font-weight: 600; }
 <span class="k">cd</span> notch-limits && ./build.sh</pre>
       </div>
     </div>
-    <p class="req reveal">Requires macOS 14 Sonoma or later and a Claude Code (Pro, Max or Team) and/or Codex (ChatGPT) login.</p>
+    <p class="req reveal">Requires macOS 14 Sonoma or later. Quota tracking uses your Claude Code or Codex sign-in.</p>
   </section>
 </main>
 

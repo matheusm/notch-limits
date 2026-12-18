@@ -14,12 +14,23 @@ struct SiteShots {
 
     /// Painel aberto com as três contas: "Best now", ritmo em laranja e o ritmo neutro do Codex
     @Test func notchPanel() throws {
+        try renderPanel(fixtures.fixtureStore(), name: "site-notch-panel")
+    }
+
+    /// Painel aberto com reunião, música, inbox e timer, usando apenas dados de exemplo.
+    @Test func liveActivities() async throws {
+        let store = await fixtures.activitySnapshotStore(trackTitle: "Harbor Lights")
+        defer { store.stopLiveActivities() }
+        try renderPanel(store, name: "site-live-activities")
+    }
+
+    private func renderPanel(_ store: Store, name: String) throws {
         // O compositor do macOS não renderiza a refração no bitmap usado pelo site.
         fixtures.defaults.set(NotchAppearance.classic.rawValue, forKey: NotchAppearance.preferenceKey)
         let model = NotchModel()
         model.expanded = true
         let panel = NotchView(
-            store: fixtures.fixtureStore(),
+            store: store,
             model: model,
             openSettings: {},
             launchAtLogin: { true },
@@ -30,7 +41,7 @@ struct SiteShots {
         .padding(.horizontal, 36)
         .padding(.bottom, 36)
         .background(ground)
-        try Snapshot.render(panel, backdrop: false, appearance: nil, name: "site-notch-panel")
+        try Snapshot.render(panel, backdrop: false, appearance: nil, name: name)
     }
 
     /// A seção Contas com as três contas encontradas e visíveis.
