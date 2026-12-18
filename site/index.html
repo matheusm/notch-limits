@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>notch-limits: Claude Code &amp; Codex usage limits in your Mac's notch</title>
-<meta name="description" content="See Claude Code and OpenAI Codex usage limits at your Mac's notch, alongside focus timers, meetings, music and file tools. Free, open source and local-first.">
+<meta name="description" content="See Claude Code and Codex usage limits for multiple accounts at your Mac's notch, plus focus timers, meetings and music. Free, open source and local-first.">
 <link rel="canonical" href="https://notch-limits.vercel.app/">
 <meta name="google-site-verification" content="_I6Uqu3v1ks0FwAOlHEPjMaZ3eochkJIUrUy8Np1wsc">
 <meta name="theme-color" content="#060708">
@@ -620,7 +620,7 @@ footer .guides .all { font-weight: 600; }
     <div class="split">
       <div>
         <h2 class="reveal">Every account you juggle.</h2>
-        <p class="lede reveal">Personal Max, a work Team plan, a ChatGPT plan for Codex: each gets its own ring and its own icon. Sign in once per config folder and notch-limits finds it. No JSON to write.</p>
+        <p class="lede reveal">Personal Max, a work Team plan, a ChatGPT plan for Codex: each gets its own ring and its own icon. <a href="/guides/multiple-claude-code-accounts">Run multiple Claude Code accounts</a> with one config folder each, sign in once, and notch-limits finds them. No JSON to write.</p>
         <ul class="points reveal">
           <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg><span><strong>Found automatically.</strong> Accounts in <code>~/.claude*</code> and <code>~/.codex*</code> show up at launch and whenever you open Settings. Folders kept anywhere else still go in <code>accounts.json</code> by hand.</span></li>
           <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg><span><strong>Redesigned Settings.</strong> Show, hide, rename or reorder accounts and choose their icons. On macOS 26, switch between Liquid Glass and Classic black in the Notch tab.</span></li>
@@ -651,8 +651,8 @@ footer .guides .all { font-weight: 600; }
   <section class="wrap" id="signals">
     <div class="split">
       <div>
-        <h2 class="reveal">Know before you hit it.</h2>
-        <p class="lede reveal">A percentage says where you are, not whether you'll make it to the reset. notch-limits now projects your pace, points to the account with the most headroom, and can tell you when a limit is close or free again.</p>
+        <h2 class="reveal">Know before you hit a usage limit.</h2>
+        <p class="lede reveal">A percentage says where you are, not whether you'll make it to the reset. notch-limits now projects your pace, points to the account with the most headroom, and can tell you when a limit is close or free again. Already there? Read <a href="/guides/claude-code-usage-limit-reached">what to do when you hit the Claude Code usage limit</a>.</p>
       </div>
       <ul class="points reveal">
         <li><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg><span><strong>Pace on every bar.</strong> A faint tick marks where usage would be if spread evenly over the window. Run ahead of it and the panel says when you'll hit the limit: "At this pace: limit today 4:26 PM". It's a straight-line projection from the latest reading, shown once 15% of the window has passed.</span></li>

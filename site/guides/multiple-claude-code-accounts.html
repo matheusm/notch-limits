@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Multiple Claude Code accounts with CLAUDE_CONFIG_DIR · notch-limits</title>
-<meta name="description" content="Run personal and work Claude Code accounts side by side on macOS: one CLAUDE_CONFIG_DIR and alias per account, one login each, and all limits in one view.">
+<meta name="description" content="Run multiple Claude Code accounts side by side on macOS and switch without logging out: one CLAUDE_CONFIG_DIR and alias per account, one login each.">
 <link rel="canonical" href="https://notch-limits.vercel.app/guides/multiple-claude-code-accounts">
 <meta name="theme-color" content="#060708">
 <link rel="icon" href="/favicon.png" type="image/png">
@@ -28,9 +28,9 @@
     {
       "@type": "Article",
       "headline": "Use multiple Claude Code accounts with CLAUDE_CONFIG_DIR",
-      "description": "Run personal and work Claude Code accounts side by side on macOS: one CLAUDE_CONFIG_DIR and alias per account, one login each, and all limits in one view.",
+      "description": "Run multiple Claude Code accounts side by side on macOS and switch without logging out: one CLAUDE_CONFIG_DIR and alias per account, one login each.",
       "datePublished": "2026-11-02",
-      "dateModified": "2026-11-02",
+      "dateModified": "2026-12-18",
       "author": {
         "@type": "Person",
         "name": "Matheus Martins",
@@ -106,7 +106,7 @@
     <nav class="crumbs" aria-label="Breadcrumb"><a href="/">notch-limits</a><span aria-hidden="true">/</span><a href="/guides">Guides</a></nav>
     <h1>Use multiple Claude Code accounts with CLAUDE_<wbr>CONFIG_<wbr>DIR</h1>
     <p class="lede">Claude Code keeps one login per configuration directory. Give each account its own directory and a shell alias, sign in once in each, and a personal plan and a work plan can stay signed in side by side, in different terminals, at the same time.</p>
-    <p class="byline">Updated <time datetime="2026-11-02">2 November 2026</time></p>
+    <p class="byline">Updated <time datetime="2026-12-18">18 December 2026</time></p>
 
     <h2 id="how">How CLAUDE_CONFIG_DIR works</h2>
     <p><code>CLAUDE_CONFIG_DIR</code> tells Claude Code where to keep its configuration instead of the default <code>~/.claude</code>. Settings, session history and plugins live there, and so does the login: each directory has its own claude.ai login or API key.</p>
@@ -121,6 +121,10 @@ alias claude-work='CLAUDE_CONFIG_DIR=$HOME/.claude-work claude'</pre>
     <h2 id="login">2. Sign in once per directory</h2>
     <p>Run <code>claude-work</code>. The first time, Claude Code walks you through login and setup for the new directory, so sign in with the account that belongs there. After that, every <code>claude-work</code> session uses that account.</p>
     <p>To confirm which account a terminal is using, type <code>/status</code> in Claude Code. It shows the version, model, account and connectivity.</p>
+
+    <h3 id="switch">Switch accounts without logging out</h3>
+    <p>With one directory per account, switching is a matter of which command you run: <code>claude</code> for your default account, <code>claude-work</code> for the other. Each terminal stays on the account it started with, so both logins stay signed in and you can run them at the same time, in different terminals.</p>
+    <p>With a single directory, changing accounts means <code>/logout</code> and signing in again with <code>/login</code>. Logging out also resets Claude Code's first-launch setup, so every switch walks you through login and setup again.</p>
     <div class="note">
       <h3>Good to know</h3>
       <ul>
@@ -231,9 +235,10 @@ alias claude-work='CLAUDE_CONFIG_DIR=$HOME/.claude-work claude'</pre>
     <h2 id="sources">Sources</h2>
     <ul class="sources">
       <li><a href="https://code.claude.com/docs/en/authentication#log-in-with-multiple-accounts">Claude Code docs: Log in with multiple accounts</a></li>
+      <li><a href="https://code.claude.com/docs/en/authentication#log-in-to-claude-code">Claude Code docs: Log in to Claude Code (<code>/logout</code>)</a></li>
       <li><a href="https://code.claude.com/docs/en/authentication#credential-management">Claude Code docs: Credential management</a></li>
       <li><a href="https://code.claude.com/docs/en/env-vars">Claude Code docs: Environment variables (<code>CLAUDE_CONFIG_DIR</code>)</a></li>
-      <li><a href="https://code.claude.com/docs/en/commands">Claude Code docs: Commands (<code>/status</code>, <code>/usage</code>)</a></li>
+      <li><a href="https://code.claude.com/docs/en/commands">Claude Code docs: Commands (<code>/login</code>, <code>/status</code>, <code>/usage</code>)</a></li>
       <li><a href="https://github.com/matheusm/notch-limits#configuration">notch-limits README: Configuration</a></li>
     </ul>
     <p>notch-limits is an unofficial community project, not affiliated with or endorsed by Anthropic or OpenAI. Claude Code changes often; the linked docs are the source of truth.</p>

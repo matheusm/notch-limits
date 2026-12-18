@@ -12,7 +12,7 @@
 
 # notch-limits
 
-**[Website](https://notch-limits.vercel.app)** · **[Download for macOS](https://github.com/matheusm/notch-limits/releases/latest/download/NotchLimits.dmg)** · [Releases](https://github.com/matheusm/notch-limits/releases)
+**[Website](https://notch-limits.vercel.app)** · **[Download for macOS](https://github.com/matheusm/notch-limits/releases/latest/download/NotchLimits.dmg)** · [Guides](https://notch-limits.vercel.app/guides) · [Releases](https://github.com/matheusm/notch-limits/releases)
 
 **A tiny native macOS app that shows your Claude Code and OpenAI Codex usage limits around the MacBook notch.** It covers the 5-hour session limit, the weekly limit and per-model limits, for as many accounts as you use.
 
@@ -196,6 +196,8 @@ alias claude-work='CLAUDE_CONFIG_DIR=$HOME/.claude-work claude'
 
 Log in once with `claude-work`. The `~/.claude-work` folder is found automatically as "Claude Work" the next time the app starts or you open Settings. If you already have an `accounts.json`, it appears there hidden: turn it on in Settings. You only need to add an `accounts.json` entry for config folders outside your home folder or not named `.claude*`.
 
+The [multiple accounts guide](https://notch-limits.vercel.app/guides/multiple-claude-code-accounts) covers the whole setup, including how to switch accounts without logging out.
+
 ## Usage
 
 | Action | Result |
@@ -234,6 +236,15 @@ These are the same endpoints that Claude Code's `/usage` and Codex's `/status` u
 - **A Codex account doesn't show up:** notch-limits reads the login Codex keeps in `auth.json` in its home folder (`~/.codex` by default), which is where Codex stores it unless you changed `cli_auth_credentials_store`. With `keyring` or `auto` in `~/.codex/config.toml`, Codex keeps the login in the system credential store instead, and notch-limits can't see it.
 - **Nothing next to the notch:** check that the built-in display is active. In clamshell mode the app automatically switches to the menu bar.
 - **No notifications:** check that the toggle is on in Settings → Notifications, then open **System Settings → Notifications → Notch Limits** and allow notifications (banner style). Notifications only work in the installed app, not when it runs unbundled with `swift run`.
+
+## Guides
+
+Short, sourced guides on the site:
+
+- [How to check Claude Code usage limits on a Mac](https://notch-limits.vercel.app/guides/check-claude-code-usage-limits-mac): the 5-hour session and weekly limits, when they reset, and where to see them.
+- [Claude Code usage limit reached? What to do](https://notch-limits.vercel.app/guides/claude-code-usage-limit-reached): what each limit message means and which errors are not your plan limit.
+- [How to check Codex usage limits on a ChatGPT plan](https://notch-limits.vercel.app/guides/codex-usage-limits): the usage dashboard, `/status` and `/statusline` in the Codex CLI.
+- [Use multiple Claude Code accounts with CLAUDE_CONFIG_DIR](https://notch-limits.vercel.app/guides/multiple-claude-code-accounts): personal and work accounts side by side, one login each.
 
 ## Notes
 
